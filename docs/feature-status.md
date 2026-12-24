@@ -2,6 +2,15 @@
 
 The source archive inspected on November 3, 2026 identifies the analysis application as `overwatch-comms-lab` version `0.3.0`. Inspection establishes implementation intent and code presence. It does not establish reliable operation in a current Discord session, on Windows, or on the target RTX 5090 laptop.
 
+## Fight Room, added December 24, 2026
+
+| Capability | Checked with | Not checked |
+| --- | --- | --- |
+| Reads ScrimTime logs | Parsertime's ten public samples | Logs from other ScrimTime versions |
+| Rebuilds ult charge | One public log with damage and healing rows | Real scoreboard percentages |
+| Finds and grades calls | A made-up scrim and unit tests | Real players, real transcripts |
+| Transcribes a Craig zip | A public speech clip packed like a Craig download, smallest model | A real Craig recording, Overwatch callouts, the default model |
+
 ## Available in this website
 
 | Capability | What it does | Limit |

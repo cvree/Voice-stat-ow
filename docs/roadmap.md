@@ -6,7 +6,11 @@ The target is one sentence a team can test.
 
 Everything below is ordered to reach that sentence with evidence at each step. There are no ship dates. A phase is finished when its exit test passes, and not before.
 
-## Where the project stands
+## Update, December 24, 2026
+
+[Fight Room](fight-room.md) now covers a first version of phase 2 (a transcriber for Craig recordings), phase 3 (log reader and clock model), phase 4 (metrics) and phase 5 (the review board). It was built ahead of the exit tests, and none of those tests has passed yet. The next step is one real scrim, recorded with everyone's consent and run through it from start to finish.
+
+## Where the project stood in November
 
 | Layer | State on November 12, 2026 |
 | --- | --- |

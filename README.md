@@ -2,7 +2,7 @@
 
 The public website and field manual for a local-first Overwatch communications review project. Designed for competitive players, coaches, and collaborators who want to connect what happened in a fight with what the team said.
 
-**This repository is the website.** It includes a working synthetic review lab, not the Discord recorder or analysis application. No real team data, model weights, credentials, or application source is bundled.
+**This repository is the website.** It includes Fight Room, a browser tool that reviews scrim logs with comms, and a synthetic review lab. It does not include the Discord recorder. No real team data, model weights, credentials, or application source is bundled.
 
 ## Run it
 
@@ -19,6 +19,10 @@ npm run verify
 ```
 
 This builds the site, checks internal links and fragments, checks project-subpath compatibility and runtime-data exclusions, and tests demo/export behavior and documentation escaping.
+
+## Fight Room
+
+`site/room/` is a working review tool that runs in the browser: drop in a ScrimTime log and a comms transcript to see who called each fight plan, whether it was followed, and how accurate the ult tracking was. `tools/transcribe.py` turns a Craig recording into the transcript. Start with [the guide](docs/fight-room.md); run `node scripts/room-file.mjs out.html` for a single-file copy.
 
 ## What is here
 

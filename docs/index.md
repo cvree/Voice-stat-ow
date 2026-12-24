@@ -9,6 +9,8 @@ The public website makes that idea inspectable. The separate local analysis star
 | You want to… | Read |
 | --- | --- |
 | Try the website or locate the separate application | [Getting started](getting-started.md) |
+| Review a scrim: plans, ult tracking and comms | [Fight Room](fight-room.md) |
+| See what teams in other games use | [Tools in other games](tool-landscape.md) |
 | Understand what exists and what is unverified | [Feature status](feature-status.md) |
 | Inspect components, storage, and clocks | [Architecture](architecture.md) |
 | Estimate local hardware and operating costs | [Hardware and costs](hardware.md) |
@@ -23,7 +25,7 @@ The public website makes that idea inspectable. The separate local analysis star
 
 ## Three separate things
 
-**Website:** the public pages you are reading and a functional synthetic browser demo. It runs no model, captures no microphone, and imports no real team data.
+**Website:** the public pages you are reading, a synthetic demo, and Fight Room, which reads files you choose inside your own browser tab. It runs no model, captures no microphone, and uploads nothing.
 
 **Analysis starter:** Overwatch Comms Lab v0.3.0, recovered from the earlier project archive. Source exists for a recorder, local transcription, parsing, a dashboard, and exports. This website build does not establish that those components work together on the target machine today.
 

@@ -46,7 +46,7 @@ function portableRoute(){
 }
 rewritePortableLinks(document);window.addEventListener('hashchange',portableRoute);portableRoute();
 `;
-html=html.replace(/<link rel="stylesheet" href="styles.css">/,`<style>${css}</style>`)
+html=html.replaceAll('href="room/"','href="#review"').replace(/<link rel="stylesheet" href="styles.css">/,`<style>${css}</style>`)
  .replace(/<script type="module" src="app.js"><\/script>/,'')
  .replace(/src="assets\/mark.svg"/g,`src="data:image/svg+xml;base64,${Buffer.from(mark).toString('base64')}"`)
  .replace(/href="assets\/mark.svg"/g,`href="data:image/svg+xml;base64,${Buffer.from(mark).toString('base64')}"`)

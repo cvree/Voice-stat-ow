@@ -4,6 +4,14 @@ The bot's job is small and strict: join one voice channel, record only people wh
 
 Discord changed the ground under this in 2026. This page states what changed, the build steps, and the tests that decide whether the capture path is usable.
 
+## December 2026 update: start with Craig
+
+The quickest route is to use the Craig bot instead of building one. Its [source](https://github.com/CraigChat/craig) handles Discord's encrypted calls and was still being updated on December 23, 2026, it saves one track per speaker, and [Fight Room](fight-room.md) takes the result. This is read from the source, not from a test call, so record ten minutes with the team first. Craig is hosted, so the audio leaves the team's machines. The bot described below stays the plan for teams that need everything local.
+
+- `@discordjs/voice` 0.19.2 depends on `@snazzah/davey` `^0.1.9`. Installing 0.2.x beside it does not change the copy it uses.
+- The stable release is still 0.19.2. Newer encryption handling is only in 1.0.0-dev builds.
+- Pycord merged receive support on December 7, 2026 and has not released it.
+
 ## What changed in 2026
 
 Discord's end-to-end encryption protocol for voice is called DAVE. Discord announced that from early March 2026 every voice call is end-to-end encrypted and clients must support DAVE to join. Bots that connect to voice are clients for this purpose.
