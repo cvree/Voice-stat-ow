@@ -1,49 +1,25 @@
 # Publish and maintain the website
 
-This repository is ready for GitHub Pages. A repository has not been created and a deployment has not been run from this environment. The connected GitHub tools could inspect and edit existing repositories but did not expose repository creation or Pages configuration.
+The site is live at https://cvree.github.io/Voice-stat-ow/. It is served by GitHub Pages from the `cvree/Voice-stat-ow` repository.
 
-## 1. Create the destination
+## Publish a change
 
-Sign in as the intended owner and [create a GitHub repository](https://github.com/new) named `voice-stat-ow`. For GitHub Free, use a public repository for Pages; private-repository Pages eligibility depends on your plan. Do not initialize additional files if you are uploading this complete folder.
+1. Run `npm run verify` in this folder.
+2. Open a pull request. The workflow runs the same checks and does not deploy.
+3. Merge to `main`. The workflow checks again, then deploys.
+4. Open the live site on a phone and a computer. Try the home page, Fight Room and one docs page.
 
-Keep the analysis application separate. Neither repository should contain session data or secrets. A public website is a publishing surface, not a private coaching dashboard.
+The workflow uploads only `dist/`. Its deploy job waits for the checks and gets only the Pages permissions it needs. All links in the site are relative, so it works under a repository path.
 
-## 2. Verify and push
+Never commit session data, recordings or secrets. This is a public site.
 
-Open a terminal inside this website folder:
+## Set it up on another repository
 
-```bash
-npm run verify
-git init -b main
-git add .
-git commit -m "Build Voice Stat - OW public website and review lab"
-git remote add origin https://github.com/cvree/voice-stat-ow.git
-git push -u origin main
-```
+Push the code, then open **Settings → Pages → Build and deployment → Source** and pick **GitHub Actions**. Run the **Verify and deploy Pages** workflow on `main`. The address is shown in the finished run.
 
-The URL assumes the owner `cvree` and the repository name `voice-stat-ow`. Change it if necessary. Authenticate using GitHub’s supported Git sign-in flow; never put a token into a committed file. If this folder is already a Git checkout, inspect its status and remotes before initializing or adding a remote.
+## Project links
 
-## 3. Enable Pages and run the workflow
-
-In the repository, open **Settings → Pages → Build and deployment → Source**, and select **GitHub Actions**. Then open **Actions → Verify and deploy Pages → Run workflow**, choose `main`, and run it.
-
-The first push may fail its Pages configuration step if you have not enabled Pages yet. Enable the source, then rerun the workflow. Repository policies may require an owner to enable Actions or approve environment deployment.
-
-The workflow builds and verifies before uploading only `dist/`. Its deploy job depends on verification, uses the `github-pages` environment, and receives only the Pages/OIDC permissions it needs. Pull requests run verification but never upload a Pages artifact or deploy production. A push to `main` redeploys after checks pass.
-
-## 4. Confirm the actual URL
-
-Use the URL displayed by the successful workflow/environment. With the exact account/repository above, the expected address is:
-
-```text
-https://cvree.github.io/voice-stat-ow/
-```
-
-That is an expected address, not a statement that a site is currently live. Check homepage assets, all documentation links, mobile navigation, lab tabs, filters, offset control, notes, and export at the live URL. GitHub project sites use a repository subpath; all internal assets here are relative.
-
-## 5. Add real project links
-
-Set `repositoryUrl` in `site.config.json` after the new repository exists. `applicationUrl` is reserved for an actual separate application source destination; it is currently empty. No public application download link is fabricated when either is empty. Commit and push to update the website.
+The footer links to this repository. If you host a copy, set `repositoryUrl` in `site.config.json` and the footer uses that instead. `applicationUrl` is reserved for an actual separate application source destination; it is currently empty. Commit and push to update the website.
 
 ## Maintain and recover
 

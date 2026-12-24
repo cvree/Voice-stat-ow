@@ -4,6 +4,8 @@ The source archive inspected on November 3, 2026 identifies the analysis applica
 
 ## Fight Room, added December 24, 2026
 
+Fight Room has four parts: Watch, Ults, Team and Your scrim. The [guide](fight-room.md) says what each one shows. It opens on a made-up scrim.
+
 | Capability | Checked with | Not checked |
 | --- | --- | --- |
 | Reads ScrimTime logs | Parsertime's ten public samples | Logs from other ScrimTime versions |
@@ -15,12 +17,12 @@ The source archive inspected on November 3, 2026 identifies the analysis applica
 
 | Capability | What it does | Limit |
 | --- | --- | --- |
-| Synthetic review lab | Switches scenarios, filters evidence, inspects timeline positions | Fictional fixtures; no inference or audio playback |
+| [Review lab](../lab.html) | Switches scenarios, filters evidence, inspects timeline positions | Fictional fixtures; no inference or audio playback |
 | Clock exploration | Moves game-event timestamps relative to calls | Teaching tool; no real clock calibration |
 | Coach annotations | Keeps a separate note and interpretation for each example | Memory only; reload clears them |
 | Sample export | Downloads all scenarios, notes, interpretations, and offsets as Markdown | Synthetic material, not an application report |
 | Field manual | Documents architecture, setup, privacy, pilot, and roadmap | Setup procedures for the app need target-machine verification |
-| Pages workflow | Verifies before deploying the static output | Repository and Pages must first be enabled by the owner |
+| Pages workflow | Verifies, then deploys the static output to https://cvree.github.io/Voice-stat-ow/ | A failed check stops the deploy |
 
 ## Source-present analysis prototype
 

@@ -14,7 +14,7 @@ Everything below is ordered to reach that sentence with evidence at each step. T
 
 | Layer | State on November 12, 2026 |
 | --- | --- |
-| Public website and synthetic review lab | Built and verified in this repository |
+| Public website and synthetic review lab | Live at https://cvree.github.io/Voice-stat-ow/ |
 | Recovered application, Overwatch Comms Lab v0.3.0 | Source inspected; never installed or run |
 | Discord capture | Source predates Discord's mandatory voice encryption; must be re-proven |
 | Transcription | whisper.cpp integration present in source; no benchmark |
@@ -62,7 +62,7 @@ Run these first. Each is small, and each can change the plan.
 
 ## Phase 0: public foundation
 
-**Delivered.** Project site, synthetic review lab, field manual, and a verification-gated Pages workflow. Publishing still needs the owner's Pages setting.
+**Delivered.** Project site, synthetic review lab, field manual, and a verification-gated Pages workflow. The site is live at https://cvree.github.io/Voice-stat-ow/.
 
 ## Phase 1: reproducible starter and capture that survives encryption
 

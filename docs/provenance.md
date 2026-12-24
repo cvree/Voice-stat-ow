@@ -48,4 +48,13 @@ The recovered application uses whisper.cpp, not faster-whisper. Do not substitut
 
 Voice Stat - OW is the independent project name used in this repository. No external research affiliation or third-party endorsement is claimed. Overwatch and related marks belong to Blizzard Entertainment. Discord, ScrimTime, Parsertime, whisper.cpp, Ollama, and other referenced projects belong to their respective owners. Their own licenses govern their software.
 
-The new website source is MIT licensed. Mentioning or linking a third-party tool does not make its source or game assets part of this repository. No Blizzard artwork, team logos, or third-party fonts are distributed.
+The website source code is MIT licensed. Mentioning or linking a third-party tool does not make its source or game assets part of this repository. No team logos are distributed.
+
+## Game art and fonts
+
+| Files | Owner | Terms |
+| --- | --- | --- |
+| Hero and map pictures in `site/assets/art/` | Blizzard Entertainment | Used in a fan project. Not covered by this repository's MIT license |
+| `site/assets/barlow-condensed-800-italic.woff2` | The Barlow Project Authors | SIL Open Font License. The license text is in `site/assets/barlow-condensed-OFL.txt` |
+
+Voice Stat is not affiliated with or endorsed by Blizzard Entertainment. If you reuse this code, do not assume you may reuse the pictures.

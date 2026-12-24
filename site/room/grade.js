@@ -20,11 +20,11 @@ export function review(session) {
   const holder = (side, hero, at) => log.players.find(p => p.team === (side === 'ours' ? team : foe) && heroAt(log, p.name, at) === hero)?.name || null;
 
   const calls = session.segments
-    .map(s => ({ ...s, start: s.start + offset, end: s.end + offset }))
+    .map((s, i) => ({ ...s, id: `c${i + 1}`, start: s.start + offset, end: s.end + offset }))
     .filter(s => s.end > -30 && s.start < log.end + 20)
     .sort((a, b) => a.start - b.start)
-    .map((s, i) => {
-      const id = `c${i + 1}`, player = roster[s.speaker] || null;
+    .map(s => {
+      const id = s.id, player = roster[s.speaker] || null;
       const lineup = { ours: heroesOf(team, s.start), theirs: heroesOf(foe, s.start), own: player ? heroAt(log, player, s.start) : null };
       const read = readCall(s, lineup, words);
       const edit = edits[id] || {};
@@ -200,7 +200,7 @@ export function review(session) {
         const recent = out.findLast(r => r.kind === 'target' && r.hero === hero && c.start - r.at < 5);
         if (recent) continue;
         const kill = log.events.find(e => e.type === 'kill' && e.victim.team === foe && e.victim.hero === hero && e.at >= c.start - .5 && e.at <= c.end + RULES.targetWindow);
-        out.push({ kind: 'target', hero, call: c.id, who: c.who, at: c.start, text: c.text, worked: Boolean(kill), note: kill ? `${hero} died ${Math.max(0, kill.at - c.start).toFixed(1)}s later.` : `${hero} did not die in ${RULES.targetWindow}s.` });
+        out.push({ kind: 'target', hero, call: c.id, who: c.who, at: c.start, text: c.text, worked: Boolean(kill), note: kill ? `${hero} died ${kill.at - c.start < 1 ? 'right away' : `${(kill.at - c.start).toFixed(1)}s later`}.` : `${hero} did not die in ${RULES.targetWindow}s.` });
       }
       if (c.tags.has('engage') && !out.some(r => r.kind === 'engage' && c.start - r.at < 8)) {
         const kill = log.events.find(e => e.type === 'kill' && e.at >= c.start && e.at <= c.end + RULES.engageWindow);

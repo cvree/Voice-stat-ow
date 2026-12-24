@@ -2,28 +2,25 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101411">
-  <meta name="description" content="Fight Room joins an Overwatch scrim log with your team's comms: who called the plan, whether it was followed, and how accurate the ult tracking was. Runs in your browser.">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0c1830">
+  <meta name="description" content="Watch your Overwatch scrim fights back with the comms on screen: ult charge, kill feed, who called the plan and whether it worked. Runs in your browser.">
   <title>Fight Room — Voice Stat - OW</title>
   <link rel="icon" type="image/svg+xml" href="../assets/mark.svg">
+  <link rel="preload" href="../assets/barlow-condensed-800-italic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="room.css">
   <script type="module" src="room.js"></script>
 </head>
 <body>
-<a class="skip" href="#main">Skip to content</a>
-<header class="bar">
-  <a class="home" href="../" aria-label="Voice Stat - OW home"><img src="../assets/mark.svg" width="28" height="28" alt=""><b>Fight Room</b></a>
+<a class="skip" href="#view">Skip to content</a>
+<header class="top">
+  <a class="home" href="../" aria-label="Voice Stat - OW home"><img src="../assets/mark.svg" width="30" height="30" alt=""></a>
   <div id="match" class="match"></div>
-  <button type="button" class="go" data-act="tab" data-tab="setup">Load your scrim</button>
+  <button type="button" class="mute" id="sound" data-act="sound" aria-pressed="false" aria-label="Sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l6 5V4L7 9z"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.500 8.500 0 0 1 0 12"/><path class="off" d="M16 9l6 6m0-6l-6 6"/></svg></button>
 </header>
-<main id="main">
-  <noscript><p class="empty">Fight Room reads your files in the browser, so it needs JavaScript.</p></noscript>
-  <section id="answers" class="answers" aria-label="Map summary"></section>
-  <nav id="tabs" class="tabs" role="tablist" aria-label="Review sections"></nav>
-  <section id="view" role="tabpanel" tabindex="-1"></section>
-</main>
-<div id="tip" class="tip" role="status" hidden></div>
+<main id="view" tabindex="-1"><noscript><p class="empty">Fight Room reads your files in the browser, so it needs JavaScript.</p></noscript></main>
+<nav id="nav" class="nav" aria-label="Sections"></nav>
+<dialog id="sheet" aria-label="One voice line"></dialog>
 <input id="files" type="file" multiple hidden aria-label="Scrim files">
 </body>
 </html>

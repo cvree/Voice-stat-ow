@@ -1,6 +1,6 @@
 # Start with the right component
 
-The easiest first step is the public [synthetic review lab](../index.html#review). It needs only a modern browser. It does not ask for Discord access, a recording, a model, or an API key.
+The easiest first step is [Fight Room](../room/). It opens on a made-up scrim and needs only a modern browser. It does not ask for Discord access, a recording, a model, or an API key.
 
 ## Run this website locally
 

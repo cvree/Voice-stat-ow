@@ -1,6 +1,6 @@
 # The synthetic lab and data contract
 
-The website’s [review lab](../index.html#review) is an interactive explanation of a proposed review workflow. All speech, timestamps, events, and candidate cards are hand-authored fiction. No real match, trained model, automatic detection, audio file, or accuracy result is represented.
+The website’s [review lab](../lab.html) is an interactive explanation of a proposed review workflow. All speech, timestamps, events, and candidate cards are hand-authored fiction. No real match, trained model, automatic detection, audio file, or accuracy result is represented.
 
 ## Implemented interactions
 
