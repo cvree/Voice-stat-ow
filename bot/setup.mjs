@@ -9,6 +9,7 @@ const run = (file, args) => spawnSync(file, args, { stdio: 'inherit' }).status =
 const works = (file, args) => { try { return execFileSync(file, args, { stdio: ['ignore', 'pipe', 'ignore'] }).toString(); } catch { return null; } };
 function stop(message) { console.error(`\n${message}`); process.exit(1); }
 
+const NO_PYTHON = 9; // start.bat installs Python when it sees this.
 const wanted = [join(root, 'tools', 'requirements.txt')];
 const gpu = process.platform === 'win32' && works('nvidia-smi', ['-L']);
 if (gpu) wanted.push(join(root, 'bot', 'requirements-nvidia.txt'));
@@ -16,9 +17,13 @@ const stamp = wanted.map(f => readFileSync(f, 'utf8')).join('\n');
 const done = join(venv, 'installed.txt');
 
 if (!existsSync(python) || !existsSync(done) || readFileSync(done, 'utf8') !== stamp) {
-  const check = ['-c', 'import sys; assert sys.version_info >= (3, 10); print(sys.executable)'];
-  const found = [['py', ['-3']], ['python3', []], ['python', []]].find(([file, first]) => works(file, [...first, ...check]));
-  if (!found) stop('Python 3.10 or newer is missing. Install it from https://www.python.org/downloads/ and start again.');
+  // The speech tools come ready-made for these versions only. A PC with a newer Python needs an older one beside it.
+  const check = ['-c', 'import sys; assert (3, 10) <= sys.version_info[:2] <= (3, 14) and sys.maxsize > 2**32; print(sys.executable)'];
+  const found = [...['3.13', '3.12', '3.14', '3.11', '3.10'].map(v => ['py', [`-${v}`]]), ['python3', []], ['python', []]].find(([file, first]) => works(file, [...first, ...check]));
+  if (!found) {
+    console.error('\nThe speech tools need 64-bit Python 3.13.');
+    process.exit(NO_PYTHON);
+  }
   console.log(`Installing the speech tools.${gpu ? ' NVIDIA card found, so this downloads about 1.3 GB.' : ''}`);
   if (!run(found[0], [...found[1], '-m', 'venv', venv])) stop('Could not set up Python.');
   if (!run(python, ['-m', 'pip', 'install', '--disable-pip-version-check', ...wanted.flatMap(f => ['-r', f])])) stop('Could not install the speech tools. Check your internet connection and start again.');
