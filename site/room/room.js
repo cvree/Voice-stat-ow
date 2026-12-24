@@ -18,7 +18,7 @@ const DID = { theirs: 'called their ults', ours: 'shared our ults', plan: 'calle
 const TABS = [['watch', 'Watch'], ['ults', 'Ults'], ['team', 'Team'], ['setup', 'Your scrim']];
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const app = { tab: 'watch', fight: 1, who: null, maps: [], map: 0, segments: [], slang: '', demo: true, habit: '', audio: new Map(), error: '', files: [] };
+const app = { tab: 'watch', fight: 1, who: null, maps: [], map: 0, segments: [], slang: '', demo: true, habit: '', audio: new Map(), error: '', files: [], scrims: [], scrim: null };
 let R = null, P = null, game = null, speed = 1;
 
 /* ---------- Loading and grading ---------- */
@@ -321,11 +321,12 @@ function setupView() {
   const sure = map?.sync?.manual || map?.sync?.strength >= 2;
   return `<section class="drop" id="drop"><h1>${mine ? 'Your scrim' : 'Watch your own scrim'}</h1><p>Add the ScrimTime log and your comms transcript. Nothing leaves this device.</p><button type="button" class="go" data-act="pick"><span>${mine ? 'Add more files' : 'Choose files'}</span></button>${mine && !map ? '<p class="err">Now add the ScrimTime log.</p>' : mine && !app.segments.length ? '<p class="err">Add your voice transcript to see who called what.</p>' : ''}${app.error ? `<p class="err" role="alert">${esc(app.error)}</p>` : ''}
     ${app.files.length ? `<ul class="files">${app.files.map(f => `<li><span>${esc(f.name)}</span><span>${esc(f.note)}</span></li>`).join('')}</ul>` : ''}
+    ${app.scrims.length > 1 ? `<label class="scrims">Scrim<select data-change="scrim">${app.scrims.map(s => `<option value="${esc(s.id)}"${s.id === app.scrim ? ' selected' : ''}>${esc(new Date(s.startedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }))}</option>`).join('')}</select></label>` : ''}
     <div class="row">${mine && ready ? '<button type="button" class="go" data-act="tab" data-tab="watch"><span>Watch it</span></button>' : ''}<button type="button" class="plain" data-act="${mine ? 'demo' : 'tab'}" data-tab="watch"><span>Back to the demo</span></button></div></section>
   ${mine && map && app.segments.length && !sure ? '<p class="err">The voice and the game do not line up yet. Set the timing below.</p>' : ''}
   ${mine && map ? `<details${sure ? '' : ' open'}><summary>Fix names or timing</summary><div class="form"><label>Our team<select data-change="team">${map.log.teams.map(t => `<option${t === map.team ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>${speakers.map(s => `<label>${esc(s)}<select data-change="roster" data-speaker="${esc(s)}"><option value="">Not in the game</option>${map.log.players.map(p => `<option value="${esc(p.name)}"${map.roster[s] === p.name ? ' selected' : ''}>${esc(p.name)} (${esc(heroAt(map.log, p.name, map.log.end))})</option>`).join('')}</select></label>`).join('')}
     ${app.segments.length ? `<label>Seconds to add to the voice<input type="number" step="0.5" data-change="offset" value="${map.offset}"></label><button type="button" class="plain" data-act="sync"><span>Find the timing for me</span></button><label class="wide">Team words, one per line<textarea rows="3" data-change="slang" placeholder="doggo = Winston&#10;party = Lúcio ult">${esc(app.slang)}</textarea></label>` : ''}</div></details>` : ''}
-  <section><h2>Get the files</h2><ol class="how"><li><b>Log the game</b><span>Turn on Gameplay → Workshop Inspector Log File. Host with ScrimTime (DKEEH), with damage and healing logging on.</span></li><li><b>Record the comms</b><span>Get everyone's OK, record with the Craig bot in Discord, and download multi-track FLAC.</span></li><li><b>Turn voice into text</b><span>Run <code>python tools/transcribe.py craig.zip</code> and add the file it makes.</span></li></ol></section>`;
+  <section><h2>Get the files</h2><ol class="how"><li><b>Log the game</b><span>Turn on Gameplay → Workshop Inspector Log File. Host with ScrimTime (DKEEH), with damage and healing logging on.</span></li><li><b>Record the comms</b><span>Type <code>/scrim start</code> in Discord. Everyone who wants to be recorded presses Agree.</span></li><li><b>Stop</b><span>Type <code>/scrim stop</code>. The bot writes the transcript and opens it here.</span></li></ol><p class="hint"><a href="../docs/discord-bot.html">Set up the free bot</a></p></section>`;
 }
 
 async function take(list) {
@@ -361,13 +362,31 @@ async function take(list) {
   settle();
 }
 
+/* ---------- From the Discord bot ---------- */
+// The bot opens this page from the same computer with a private link. Without one, nothing is fetched.
+const BOT = location.hash.match(/^#bot=([\w-]+)\/([\w-]+)$/);
+async function fromBot(id) {
+  try {
+    const get = async url => { const res = await fetch(url); if (!res.ok) throw new Error(); return res; };
+    const scrim = await (await get(`../bot/${BOT[1]}/${id}`)).json();
+    const files = await Promise.all(scrim.files.map(async f => new File([await (await get(f.url)).blob()], f.name)));
+    app.demo = true;
+    await take(files);
+    Object.assign(app, { demo: false, scrims: scrim.sessions, scrim: scrim.id });
+    for (const a of scrim.audio) app.audio.set(a.name, a.url);
+    const lined = app.maps.length && app.segments.length && !app.error && app.maps[0].sync?.strength >= 2;
+    app.tab = lined ? 'watch' : 'setup';
+  } catch { app.error = 'Could not get this scrim from the bot. Check that the bot is running, then open its newest link.'; app.tab = 'setup'; }
+  render();
+}
+
 const player = new Audio();
 let playing = null, stopAt = 0;
 player.addEventListener('timeupdate', () => { if (player.currentTime >= stopAt) player.pause(); });
 function speak(c) {
   const file = app.audio.get(c.speaker);
   if (!file) return;
-  if (playing?.speaker !== c.speaker) { if (playing) URL.revokeObjectURL(playing.url); playing = { speaker: c.speaker, url: URL.createObjectURL(file) }; player.src = playing.url; }
+  if (playing?.speaker !== c.speaker) { if (playing?.url.startsWith('blob:')) URL.revokeObjectURL(playing.url); playing = { speaker: c.speaker, url: typeof file === 'string' ? file : URL.createObjectURL(file) }; player.src = playing.url; }
   const from = c.start - app.maps[app.map].offset;
   stopAt = from + (c.end - c.start) + .4;
   player.playbackRate = player.defaultPlaybackRate = speed;
@@ -400,6 +419,7 @@ const actions = {
   copy(_, el) { const say = text => { el.firstElementChild.textContent = text; }; navigator.clipboard?.writeText(summary()).then(() => say('Copied'), () => say('Copying is blocked here')); }
 };
 const changes = {
+  scrim(el) { history.replaceState(null, '', `#bot=${BOT[1]}/${el.value}`); fromBot(el.value); },
   map(el) { app.map = Number(el.value); app.fight = 1; app.who = null; game = null; render(); },
   habit(el) { app.habit = el.value; },
   team(el) { now().team = el.value; game = null; render(); }, roster(el) { now().roster[el.dataset.speaker] = el.value || null; game = null; render(); },
@@ -432,3 +452,4 @@ let unlocked = false;
 document.addEventListener('click', () => { if (!unlocked && app.audio.size) { unlocked = true; player.load(); } }, true);
 $('sound').setAttribute('aria-pressed', sound.on);
 loadDemo();
+if (BOT) fromBot(BOT[2]);

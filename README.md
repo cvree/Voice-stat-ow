@@ -4,7 +4,7 @@ Watch your Overwatch scrim fights back with the comms on screen. See who called 
 
 **Live site: https://cvree.github.io/Voice-stat-ow/**
 
-This repository is the website and Fight Room, the review tool that runs in your browser. It does not include a Discord recorder. No real team data, recordings, model weights or credentials are in it.
+This repository is the website and Fight Room, the review tool that runs in your browser. The `bot/` folder has a free Discord bot that records your comms and writes the transcript on your own computer. No real team data, recordings, model weights or credentials are in it.
 
 ## Run it
 
@@ -33,7 +33,7 @@ This builds the site, checks internal links and fragments, checks project-subpat
 | Team | Player cards, how often plans were followed, and fights to talk about |
 | Your scrim | Add files, match speakers to players, set the timing |
 
-`tools/transcribe.py` turns a Craig recording into the transcript. Start with [the guide](docs/fight-room.md).
+The [Discord bot](docs/discord-bot.md) makes the transcript for you. Without it, `tools/transcribe.py` turns a Craig recording into one. Start with [the guide](docs/fight-room.md).
 
 ## What is here
 
@@ -41,6 +41,7 @@ This builds the site, checks internal links and fragments, checks project-subpat
 | --- | --- |
 | `site/` | Home page (`index.html`), styles and small page scripts |
 | `site/room/` | Fight Room |
+| `bot/` | Discord bot: records with consent, transcribes, opens Fight Room |
 | `site/lab.html` | An older review demo with three made-up examples |
 | `site/data.js` | Three explicitly fictional review scenarios; pure export/alignment functions |
 | `docs/` | Markdown documentation, compiled into browsable HTML |

@@ -18,10 +18,10 @@ Tap any line or call to see what was said and why it was marked that way. If it 
 ## Use it on your own scrim
 
 1. In Overwatch, turn on Gameplay, then Enable Workshop Inspector Log File. Host with ScrimTime (DKEEH) and switch on its damage and healing logging. Without those two, ready times can still be checked but percentages cannot.
-2. Get a yes from everyone in the channel, then record with the Craig bot. Craig is a hosted service, so the audio does leave the team's machines at this step.
-3. Download multi-track FLAC and run the transcriber on your own computer.
+2. Set up the free [Discord bot](discord-bot.md). Type `/scrim start`, and everyone who wants to be recorded presses Agree.
+3. Type `/scrim stop`. The bot writes the transcript on your computer and opens it in Fight Room, with the game log if it is on the same PC.
 
-4. Drop the log and the `comms.json` it writes into Fight Room. Check the match-up and the timing under Your scrim.
+No bot? Record with Craig, download multi-track FLAC and run the transcriber yourself. Craig is a hosted service, so the audio leaves your computers. Then drop the log and the `comms.json` it writes into Fight Room.
 
 ```bash
 pip install -r tools/requirements.txt
