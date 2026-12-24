@@ -2,6 +2,15 @@
 
 The source archive inspected on November 3, 2026 identifies the analysis application as `overwatch-comms-lab` version `0.3.0`. Inspection establishes implementation intent and code presence. It does not establish reliable operation in a current Discord session, on Windows, or on the target RTX 5090 laptop.
 
+## Fight Room, added December 24, 2026
+
+| Capability | Checked with | Not checked |
+| --- | --- | --- |
+| Reads ScrimTime logs | Parsertime's ten public samples | Logs from other ScrimTime versions |
+| Rebuilds ult charge | One public log with damage and healing rows | Real scoreboard percentages |
+| Finds and grades calls | A made-up scrim and unit tests | Real players, real transcripts |
+| Transcribes a Craig zip | A public speech clip packed like a Craig download, smallest model | A real Craig recording, Overwatch callouts, the default model |
+
 ## Available in this website
 
 | Capability | What it does | Limit |
@@ -29,6 +38,10 @@ The source archive inspected on November 3, 2026 identifies the analysis applica
 | Retention and participant deletion | `src/session-service.ts`, `src/db.ts` | Cleanup invocation and all copies, including derived exports and backups |
 
 The archive contains test files for analytics, reports, parser behavior, imports, and dashboard behavior. They were not executed as part of building this separate website. Do not turn test-file presence into a claim of a passed application test suite.
+
+## Researched and designed, not built
+
+The [Discord bot](discord-bot.md), [transcription](transcription.md), [ScrimTime and Parsertime](parsertime.md), and [comms metrics](comms-metrics.md) pages describe designs and proposed tests dated November 12, 2026. The Parsertime findings come from reading its public source and sample logs. The recovered recorder predates Discord's mandatory voice encryption and must be re-proven before any capture claim.
 
 ## Planned functionality
 

@@ -1,0 +1,66 @@
+# Fight Room
+
+Fight Room is a page on this site that joins a ScrimTime log with a transcript of the team's comms. It answers four questions for a map: were enemy ults tracked right, were we warned, did we have a plan, and did we follow it.
+
+[Open Fight Room](../room/). It starts on a made-up scrim. Files you load are read in the browser tab and never uploaded.
+
+## Use it on your own scrim
+
+1. In Overwatch, turn on Gameplay, then Enable Workshop Inspector Log File. Host with ScrimTime (DKEEH) and switch on its damage and healing logging. Without those two, ready times can still be checked but percentages cannot.
+2. Get a yes from everyone in the channel, then record with the Craig bot. Craig is a hosted service, so the audio does leave the team's machines at this step.
+3. Download multi-track FLAC and run the transcriber on your own computer.
+
+```bash
+pip install -r tools/requirements.txt
+python tools/transcribe.py craig-recording.zip
+```
+
+4. Drop the log and the `comms.json` it writes into Fight Room. Check the match-up and the timing on the Your scrim tab.
+
+It also reads whisper.cpp, WhisperX and faster-whisper JSON, SRT and VTT, one file per player. Name each file after the player.
+
+## How enemy ult charge is known
+
+The log records the second each ult came up, was used and ended. It does not record the percentage in between. Fight Room rebuilds it: between one ult ending and the next one being ready, a player's damage, healing and passive charge are added up, and the share done at any second is the charge at that second. Both ends of every curve are fixed by the log.
+
+| Label in the code | When | Used to grade a % call? |
+| --- | --- | --- |
+| rebuilt | The ult came up later and damage and healing were logged | Yes |
+| time only | The ult came up later, no damage or healing rows | No |
+| estimated | The ult never came up again on that map | No, drawn dotted |
+| after a swap | Charge carried over from the old hero is not in the log | No |
+
+The shape between the two ends has not been checked against a real scoreboard. Fight Room measures this on every scrim: players read their own percentage off the HUD, so whenever someone says "my nano is 80", the gap to the rebuilt value is shown as the chart check.
+
+A test on Parsertime's April 2, 2026 sample log shows why unfinished curves are not graded. Predicting an ult's total cost from the same hero's other ults missed by 23 percent at the median, over 26 ults.
+
+## What the results mean
+
+| Result | Rule |
+| --- | --- |
+| Right, for a % call | Within 10 points |
+| Close, for a % call | Within 20 points |
+| Right, for "blade in 10" | Within 5 seconds; close is within 10 |
+| Right, for "they have it" | The ult was up |
+| Right, for "they used it" | Used in the last 45 seconds and not back up |
+| Warned | Someone called the ult up, close, or 85% and over since the last fight |
+| Plan called | A first target, an ult plan or a go signal before the first kill |
+| Plan followed | At least 80 percent of the jobs that can be checked were done |
+| Target call worked | That hero died within 8 seconds |
+| Go call worked | We got the next kill within 10 seconds |
+| Reset worked | Nobody else died in the next 12 seconds |
+
+These limits are starting values, kept in `RULES` in `site/room/grade.js`. Agree on them with the coach and then leave them alone, so weeks can be compared.
+
+"Worked" means it happened next. It does not mean the call caused it.
+
+## What it cannot do yet
+
+- It has not been run on a real recorded scrim. The log reader was run on Parsertime's ten public sample logs; the calls have only been tested on a made-up script.
+- Calls are found with fixed word rules, in English. Sarcasm, nicknames and bad transcripts will be missed or misread. Every line has a "Not a call" button, and team words can be added.
+- It finds the voice offset by matching named heroes and ults with kills and ult uses. On the made-up scrim it lands within about two seconds. Check it before trusting any timing.
+- There is no combined player score, and there should not be one.
+
+## Credits
+
+Log rules and the 15-second fight grouping follow [Parsertime](https://github.com/luxdotdev/parsertime) (MIT, copyright 2024 lux.dev). ScrimTime is by its own authors. Neither project is affiliated with this one.

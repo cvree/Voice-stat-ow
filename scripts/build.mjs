@@ -9,11 +9,11 @@ await rm(dist,{recursive:true,force:true});await mkdir(dist,{recursive:true});
 await cp(resolve(root,'site'),dist,{recursive:true});
 await writeFile(resolve(dist,'site-config.json'),JSON.stringify(config,null,2)+'\n');
 await writeFile(resolve(dist,'.nojekyll'),'');
-const docList=[['index','Overview'],['getting-started','Getting started'],['architecture','Architecture'],['feature-status','Feature status'],['hardware','Hardware & costs'],['privacy','Privacy & retention'],['pilot','Pilot protocol'],['roadmap','Roadmap'],['demo','Demo & data contract'],['contributing','Contributing'],['deployment','Deploy the website'],['provenance','Sources & provenance']];
+const docList=[['index','Overview'],['getting-started','Getting started'],['architecture','Architecture'],['feature-status','Feature status'],['hardware','Hardware & costs'],['privacy','Privacy & retention'],['discord-bot','Discord bot'],['transcription','Auto-transcription'],['parsertime','ScrimTime & Parsertime'],['comms-metrics','Comms metrics'],['pilot','Pilot protocol'],['roadmap','Roadmap'],['fight-room','Fight Room'],['tool-landscape','Tools in other games'],['demo','Demo & data contract'],['contributing','Contributing'],['deployment','Deploy the website'],['provenance','Sources & provenance']];
 await mkdir(resolve(dist,'docs'),{recursive:true});
 const home=await readFile(resolve(root,'site/index.html'),'utf8');
-const header=home.match(/<header[\s\S]*?<\/header>/)[0].replaceAll('href="./"','href="../"').replaceAll('src="assets/','src="../assets/').replaceAll('href="#','href="../index.html#').replaceAll('href="docs/','href="');
-const footer=home.match(/<footer[\s\S]*?<\/footer>/)[0].replaceAll('href="./"','href="../"').replaceAll('src="assets/','src="../assets/').replaceAll('href="docs/','href="');
+const header=home.match(/<header[\s\S]*?<\/header>/)[0].replaceAll('href="./"','href="../"').replaceAll('src="assets/','src="../assets/').replaceAll('href="#','href="../index.html#').replaceAll('href="docs/','href="').replaceAll('href="room/','href="../room/');
+const footer=home.match(/<footer[\s\S]*?<\/footer>/)[0].replaceAll('href="./"','href="../"').replaceAll('src="assets/','src="../assets/').replaceAll('href="docs/','href="').replaceAll('href="room/','href="../room/');
 for(const [key,title]of docList){
  const markdown=await readFile(resolve(root,`docs/${key}.md`),'utf8');
  const navigation=docList.map(([k,t])=>`<a href="${k==='index'?'./':k+'.html'}"${key===k?' aria-current="page"':''}>${escapeHtml(t)}</a>`).join('\n');

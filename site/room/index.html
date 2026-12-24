@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101411">
+  <meta name="description" content="Fight Room joins an Overwatch scrim log with your team's comms: who called the plan, whether it was followed, and how accurate the ult tracking was. Runs in your browser.">
+  <title>Fight Room — Voice Stat - OW</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/mark.svg">
+  <link rel="stylesheet" href="room.css">
+  <script type="module" src="room.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar">
+  <a class="home" href="../" aria-label="Voice Stat - OW home"><img src="../assets/mark.svg" width="28" height="28" alt=""><b>Fight Room</b></a>
+  <div id="match" class="match"></div>
+  <button type="button" class="go" data-act="tab" data-tab="setup">Load your scrim</button>
+</header>
+<main id="main">
+  <noscript><p class="empty">Fight Room reads your files in the browser, so it needs JavaScript.</p></noscript>
+  <section id="answers" class="answers" aria-label="Map summary"></section>
+  <nav id="tabs" class="tabs" role="tablist" aria-label="Review sections"></nav>
+  <section id="view" role="tabpanel" tabindex="-1"></section>
+</main>
+<div id="tip" class="tip" role="status" hidden></div>
+<input id="files" type="file" multiple hidden aria-label="Scrim files">
+</body>
+</html>
