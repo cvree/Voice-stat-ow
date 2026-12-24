@@ -1,22 +1,43 @@
 import { scenarios, formatTime, alignedEvidence, timelineBounds, exportMarkdown } from './data.js';
 
-document.documentElement.classList.add('js');
+// Home page: was the ult call right? The charge numbers are what Fight Room rebuilds for the demo scrim.
+const guess = document.querySelector('[data-guess]');
+if (guess) {
+  const calls = [
+    { hero: 'Genji', art: 'genji', size: [665, 560], text: "Genji's like seventy five.", real: 71, right: true },
+    { hero: 'Ana', art: 'ana', size: [760, 535], text: 'Their nano is around ninety.', real: 61, right: false },
+    { hero: 'Reinhardt', art: 'rein', size: [760, 399], text: 'Shatter is seventy.', real: 73, right: true },
+    { hero: 'Genji', art: 'genji', size: [665, 560], text: 'Blade fifty.', real: 77, right: false }
+  ];
+  const $ = selector => guess.querySelector(selector);
+  const foe = $('.foe'), ring = $('.ring'), pick = $('.pick'), answer = $('.answer');
+  let at = 0, score = 0;
+  const dial = value => { $('.fill').setAttribute('stroke-dasharray', `${value ?? 0} 100`); $('.ring b').textContent = value ?? '?'; ring.classList.toggle('hit', value !== null); };
+  const button = (label, act) => { const b = document.createElement('button'), s = document.createElement('span'); b.type = 'button'; b.className = 'plain'; s.textContent = label; b.append(s); b.addEventListener('click', act); return b; };
+  const ask = () => {
+    const c = calls[at];
+    if (foe.alt !== c.hero) { foe.src = `assets/art/cut/${c.art}.webp`; [foe.width, foe.height] = c.size; foe.alt = c.hero; foe.dataset.hero = c.art; }
+    $('.said q').textContent = c.text; dial(null); answer.replaceChildren(); pick.hidden = false;
+  };
+  pick.addEventListener('click', e => {
+    const chosen = e.target.closest('[data-pick]')?.dataset.pick;
+    if (!chosen) return;
+    const c = calls[at], good = (chosen === 'right') === c.right;
+    if (good) score++;
+    dial(c.real); pick.hidden = true;
+    const line = document.createElement('span'); line.textContent = `${good ? 'Yes' : 'No'}. It was ${c.real}%.`;
+    const last = at === calls.length - 1;
+    if (last) line.textContent += ` ${score} of ${calls.length}.`;
+    const next = button(last ? 'Again' : 'Next call', () => { at = last ? 0 : at + 1; if (last) score = 0; ask(); pick.firstElementChild.focus({ preventScroll: true }); });
+    answer.replaceChildren(line, next); next.focus({ preventScroll: true });
+  });
+  ask();
+}
 
-const menu = document.querySelector('.menu-toggle');
-const nav = document.querySelector('#nav');
-function closeMenu() { menu?.setAttribute('aria-expanded','false'); nav?.removeAttribute('data-open'); }
-menu?.addEventListener('click', () => {
-  const open = menu.getAttribute('aria-expanded') !== 'true';
-  menu.setAttribute('aria-expanded',String(open));
-  nav.toggleAttribute('data-open',open);
-});
-nav?.querySelectorAll('a').forEach(a => a.addEventListener('click',closeMenu));
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && menu?.getAttribute('aria-expanded') === 'true') {closeMenu();menu.focus();} });
-
-// Empty configuration means a useful documentation destination, never a fabricated repo.
+// The source link has a working address in the HTML. site.config.json can point it somewhere else.
 fetch(new URL('site-config.json', import.meta.url)).then(r => r.ok ? r.json() : {}).then(config => {
   if (typeof config.repositoryUrl === 'string' && /^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/?$/.test(config.repositoryUrl)) {
-    document.querySelectorAll('[data-repository-link]').forEach(a => {a.href=config.repositoryUrl;a.textContent='View the website source ↗';});
+    document.querySelectorAll('[data-repository-link]').forEach(a => {a.href=config.repositoryUrl;});
   }
 }).catch(() => {});
 

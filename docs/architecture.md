@@ -56,6 +56,6 @@ The website’s offset slider demonstrates why timing uncertainty matters. It sh
 
 The build uses Node.js built-ins only. It copies `site/`, renders a restricted escaped Markdown subset from `docs/`, adds configured links, and copies synthetic downloads from `examples/`. GitHub Pages receives only `dist/`.
 
-Documentation and the core project explanation work without JavaScript. The review lab enhances the page with browser-memory notes and a local Markdown download. There are no upload controls, analytics packages, externally hosted fonts, or browser microphone permissions.
+Documentation and the core project explanation work without JavaScript. The review lab enhances the page with browser-memory notes and a local Markdown download. Fight Room reads files you choose inside the browser tab and uploads nothing. There are no analytics packages, externally hosted fonts, or browser microphone permissions.
 
 The proposed [demo contract](demo.md) offers a narrow future integration boundary. It is not an importer for the existing application’s report format.

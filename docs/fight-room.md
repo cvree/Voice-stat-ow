@@ -1,8 +1,19 @@
 # Fight Room
 
-Fight Room is a page on this site that joins a ScrimTime log with a transcript of the team's comms. It answers four questions for a map: were enemy ults tracked right, were we warned, did we have a plan, and did we follow it.
+Fight Room plays your scrim fights back with the comms on screen. It joins a ScrimTime log with a transcript of the team's comms and checks one against the other.
 
 [Open Fight Room](../room/). It starts on a made-up scrim. Files you load are read in the browser tab and never uploaded.
+
+## What each part shows
+
+| Part | What you see |
+| --- | --- |
+| Watch | One fight at a time, played back. Both teams' ult charge, the kill feed, each line as it was said, the fight plan filling in, and whether the plan was followed |
+| Ults | How many ult calls each tracker got right, a game where you guess the charge against them, every call they made, and the enemy ults nobody warned about |
+| Team | A card for each player, how many plans were called, followed and won, what the team talks about, and a few fights to talk over |
+| Your scrim | Add your log and transcript, match speakers to players, and set the timing |
+
+Tap any line or call to see what was said and why it was marked that way. If it was not a real call, take it out of the count.
 
 ## Use it on your own scrim
 
@@ -10,12 +21,12 @@ Fight Room is a page on this site that joins a ScrimTime log with a transcript o
 2. Get a yes from everyone in the channel, then record with the Craig bot. Craig is a hosted service, so the audio does leave the team's machines at this step.
 3. Download multi-track FLAC and run the transcriber on your own computer.
 
+4. Drop the log and the `comms.json` it writes into Fight Room. Check the match-up and the timing under Your scrim.
+
 ```bash
 pip install -r tools/requirements.txt
 python tools/transcribe.py craig-recording.zip
 ```
-
-4. Drop the log and the `comms.json` it writes into Fight Room. Check the match-up and the timing on the Your scrim tab.
 
 It also reads whisper.cpp, WhisperX and faster-whisper JSON, SRT and VTT, one file per player. Name each file after the player.
 
@@ -57,7 +68,7 @@ These limits are starting values, kept in `RULES` in `site/room/grade.js`. Agree
 ## What it cannot do yet
 
 - It has not been run on a real recorded scrim. The log reader was run on Parsertime's ten public sample logs; the calls have only been tested on a made-up script.
-- Calls are found with fixed word rules, in English. Sarcasm, nicknames and bad transcripts will be missed or misread. Every line has a "Not a call" button, and team words can be added.
+- Calls are found with fixed word rules, in English. Sarcasm, nicknames and bad transcripts will be missed or misread. Every line can be marked "Not a real call", and team words can be added.
 - It finds the voice offset by matching named heroes and ults with kills and ult uses. On the made-up scrim it lands within about two seconds. Check it before trusting any timing.
 - There is no combined player score, and there should not be one.
 

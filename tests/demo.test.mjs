@@ -39,3 +39,16 @@ test('proposed public review fixture stays synthetic and has valid evidence refe
  for(const c of fixture.cards)for(const id of c.evidenceIds)assert.ok(ids.has(id));
  assert.ok(fixture.limitations.length>0);
 });
+test('home page numbers match what Fight Room shows for the demo scrim',async()=>{
+ const room=name=>import(`../site/room/${name}.js`);
+ const [{parseLog},{buildCharge},{buildWords},{matchRoster},{review},{demoLog,demoSegments,DEMO_LAG}]=await Promise.all(['log','charge','words','import','grade','demo'].map(room));
+ const log=parseLog(demoLog()),segments=demoSegments();
+ const R=review({log,charge:buildCharge(log),words:buildWords(),segments,roster:matchRoster([...new Set(segments.map(s=>s.speaker))],log),team:'Harbor',offset:-DEMO_LAG,edits:{}});
+ const home=await readFile(new URL('../site/index.html',import.meta.url),'utf8'),app=await readFile(new URL('../site/app.js',import.meta.url),'utf8');
+ const shown=[...home.matchAll(/<b>(\d+)<small>\/(\d+)<\/small>/g)].map(m=>[Number(m[1]),Number(m[2])]);
+ const bell=R.ults.trackers.find(t=>t.who==='Bell'),judged=R.plans.filter(p=>p.planned&&p.followed!==null),kept=judged.filter(p=>p.followed);
+ assert.deepEqual(shown,[[bell.right,bell.graded],[kept.length,judged.length],[kept.filter(p=>p.won).length,kept.length]]);
+ assert.deepEqual([...home.matchAll(/<li><span>([^<]+)<\/span><b>([^<]+)<\/b>/g)].map(m=>[m[1],m[2]]),R.plans.find(p=>p.fight===3).steps.map(s=>[s.label,s.who]));
+ for(const [,hero,real,right]of app.matchAll(/hero: '(\w+)'.*?real: (\d+), right: (true|false)/g))
+  assert.ok(R.ults.claims.some(c=>c.who==='Bell'&&c.hero===hero&&c.note.startsWith(`It was ${real}%`)&&(c.verdict==='right')===(right==='true')),`${hero} ${real}`);
+});

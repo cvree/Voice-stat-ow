@@ -25,8 +25,9 @@ export function buildCharge(log) {
     return c;
   };
   for (const e of log.events) {
-    if (e.copied) continue;
     const c = open.get(e.player);
+    // A copied hero's ult is not this player's own charge, but Echo's own Duplicate ends on the copied hero's name.
+    if (e.copied && !(e.type === 'ultimate_end' && e.hero === c?.hero && c.used !== null)) continue;
     if (e.type === 'hero_spawn' && !c) begin(e, false);
     else if (e.type === 'hero_swap') {
       if (c) { if (e.t === 0) cycles.splice(cycles.indexOf(c), 1); else c.end = e.t; }

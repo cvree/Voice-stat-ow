@@ -4,7 +4,7 @@ Voice Stat - OW’s intended use is voluntary post-scrim team learning. The publ
 
 ## Public website
 
-The review lab uses fictional fixtures. Coach notes and interpretations stay in JavaScript memory for that tab until reload or close. Export creates a file on the visitor’s device. The site uses no cookies, localStorage, analytics, third-party fonts, microphone permissions, or application API. Avoid typing private team details into a public sample demonstration.
+The review lab uses fictional fixtures. Coach notes and interpretations stay in JavaScript memory for that tab until reload or close. Export creates a file on the visitor’s device. The site uses no cookies, localStorage, analytics, fonts loaded from other sites, microphone permissions, or application API. Avoid typing private team details into a public sample demonstration.
 
 GitHub or another host still serves the pages and handles request metadata. Website code cannot promise that its hosting provider keeps no access logs.
 

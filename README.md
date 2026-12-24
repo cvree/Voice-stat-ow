@@ -1,8 +1,10 @@
-# Voice Stat - OW — Make the next review count.
+# Voice Stat
 
-The public website and field manual for a local-first Overwatch communications review project. Designed for competitive players, coaches, and collaborators who want to connect what happened in a fight with what the team said.
+Watch your Overwatch scrim fights back with the comms on screen. See who called the plan, whether it worked, and how well your team tracked ults.
 
-**This repository is the website.** It includes Fight Room, a browser tool that reviews scrim logs with comms, and a synthetic review lab. It does not include the Discord recorder. No real team data, model weights, credentials, or application source is bundled.
+**Live site: https://cvree.github.io/Voice-stat-ow/**
+
+This repository is the website and Fight Room, the review tool that runs in your browser. It does not include a Discord recorder. No real team data, recordings, model weights or credentials are in it.
 
 ## Run it
 
@@ -22,25 +24,34 @@ This builds the site, checks internal links and fragments, checks project-subpat
 
 ## Fight Room
 
-`site/room/` is a working review tool that runs in the browser: drop in a ScrimTime log and a comms transcript to see who called each fight plan, whether it was followed, and how accurate the ult tracking was. `tools/transcribe.py` turns a Craig recording into the transcript. Start with [the guide](docs/fight-room.md); run `node scripts/room-file.mjs out.html` for a single-file copy.
+`site/room/` opens on a made-up scrim. Add a ScrimTime log and a comms transcript to use your own. Files are read in the browser and never uploaded.
+
+| Part | What it shows |
+| --- | --- |
+| Watch | Each fight played back with ult charge, kills, comms and the fight plan |
+| Ults | How many ult calls were right, and a game to beat your tracker |
+| Team | Player cards, how often plans were followed, and fights to talk about |
+| Your scrim | Add files, match speakers to players, set the timing |
+
+`tools/transcribe.py` turns a Craig recording into the transcript. Start with [the guide](docs/fight-room.md).
 
 ## What is here
 
 | Item | Purpose |
 | --- | --- |
-| `site/` | Responsive landing page, shared design system, browser interactions |
+| `site/` | Home page (`index.html`), styles and small page scripts |
+| `site/room/` | Fight Room |
+| `site/lab.html` | An older review demo with three made-up examples |
 | `site/data.js` | Three explicitly fictional review scenarios; pure export/alignment functions |
 | `docs/` | Markdown documentation, compiled into browsable HTML |
 | `examples/` | Synthetic sample report, proposed review contract, JSON Schema |
 | `scripts/` | Dependency-free build, local preview server, link checks, Markdown renderer |
 | `tests/` | Node tests for evidence integrity, alignment, export, and safe rendering |
 | `.github/workflows/pages.yml` | Verify pull requests; deploy verified `main` to Pages |
-| `site.config.json` | Optional real repository links; empty until a repo exists |
+| `site.config.json` | Optional link settings for people who host a copy |
 | `dist/` | Generated public site; ignored by Git; only this directory is deployed |
 
-The demo supports keyboard-operated scenario tabs, timeline inspection, comms/event filters, clock-offset exploration, per-scenario coach notes, interpretation selection, and Markdown download. Notes live in tab memory, with no persistence or server submission. It does not play audio, transcribe, or infer anything from an actual match.
-
-For a single-file offline preview with embedded documentation, run `npm run preview-file`. It writes `../deliverables/Voice-Stat-OW-preview.html` by default; `node scripts/portable-preview.mjs /absolute/output.html` selects another destination after a normal build. The Pages deployment still uses the smaller multi-file build.
+The review lab supports keyboard-operated scenario tabs, timeline inspection, comms/event filters, clock-offset exploration, per-scenario coach notes, interpretation selection, and Markdown download. Notes live in tab memory, with no persistence or server submission. It does not play audio, transcribe, or infer anything from an actual match.
 
 ## Current project status
 
@@ -48,30 +59,13 @@ The recovered `overwatch-comms-lab-starter.zip` identifies its analysis applicat
 
 Read the [feature evidence](docs/feature-status.md) and [provenance](docs/provenance.md). The earlier site’s broad “working now” claims have been replaced with explicit source/validation distinctions. Voice Stat - OW is an independent project with no third-party affiliation or endorsement.
 
-## Publish under your GitHub account
+## Publish
 
-1. Create a new **public** repository named `voice-stat-ow` at [GitHub’s new repository page](https://github.com/new). Leave the README, license, and .gitignore options unchecked because these files already exist here.
-2. In this folder, run:
-
-```bash
-git init -b main
-git add .
-git commit -m "Build Voice Stat - OW public website and review lab"
-git remote add origin https://github.com/cvree/voice-stat-ow.git
-git push -u origin main
-```
-
-3. In the repository, open **Settings → Pages → Build and deployment → Source → GitHub Actions**. This enables the deployment mechanism expected by the included workflow.
-4. Open **Actions → Verify and deploy Pages → Run workflow → main**. The workflow must succeed before the site is available.
-5. After deployment, use the URL shown in the workflow’s `github-pages` environment. With the exact account/repository above, the expected URL is `https://cvree.github.io/voice-stat-ow/`; it is not live until deployment succeeds.
-6. Set `repositoryUrl` in `site.config.json` to the new repository’s actual URL, commit, and push. Leave `applicationUrl` empty until a separate application repository is ready to share.
-
-Existing Git repository? Check `git status` and `git remote -v` first; do not replace another project’s remote. If you choose a different account or repository name, use its actual URL in the commands. All website assets use relative paths, so the site also supports other Pages project names.
-
-The supplied GitHub connection could list/edit existing repositories but did not expose repository creation or Pages configuration. This deliverable is ready to push; no remote repository or live deployment was created here.
+A push to `main` runs the checks and deploys to https://cvree.github.io/Voice-stat-ow/. See [deployment](docs/deployment.md).
 
 ## Field manual
 
+- [Fight Room guide](docs/fight-room.md)
 - [Getting started: website vs application](docs/getting-started.md)
 - [Architecture and trust boundaries](docs/architecture.md)
 - [Hardware, disk, and costs](docs/hardware.md)
@@ -84,6 +78,12 @@ The supplied GitHub connection could list/edit existing repositories but did not
 
 ## Maintenance
 
-Edit `site/` for the homepage, styles, and demo. Edit `docs/*.md` for the field manual. Run `npm run verify` before opening a pull request. No third-party runtime assets, fonts, cookies, analytics, or application endpoint are used. The Pages workflow deploys only the allowlisted build output, never the application or project root. GitHub itself still hosts requests and may retain service logs.
+Edit `site/` for the homepage, styles, and demo. Edit `docs/*.md` for the field manual. Run `npm run verify` before opening a pull request. No third-party scripts, cookies, analytics, or application endpoint are used. The Pages workflow deploys only the allowlisted build output, never the application or project root. GitHub itself still hosts requests and may retain service logs.
 
-For manual browser verification, see [CONTRIBUTING.md](CONTRIBUTING.md). The site uses progressive enhancement: core information and all documentation work without JavaScript. This build is MIT licensed; trademarks and linked third-party software remain their owners’ property.
+For manual browser verification, see [CONTRIBUTING.md](CONTRIBUTING.md). The site uses progressive enhancement: core information and all documentation work without JavaScript. 
+
+## License and art
+
+The code is MIT licensed. The hero and map pictures in `site/assets/art/` belong to Blizzard Entertainment. They are used in a fan project and are not covered by the MIT license. Barlow Condensed is under the [SIL Open Font License](site/assets/barlow-condensed-OFL.txt).
+
+Voice Stat is not affiliated with Blizzard Entertainment.
