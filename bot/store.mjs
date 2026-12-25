@@ -51,7 +51,8 @@ export class Store {
     const from = Date.parse(session.startedAt), to = session.endedAt ? Date.parse(session.endedAt) : Date.now();
     return readdirSync(this.logFolder).filter(f => f.toLowerCase().endsWith('.txt')).map(f => join(this.logFolder, f)).filter(path => {
       const { mtimeMs, birthtimeMs } = statSync(path);
-      return mtimeMs >= from && Math.min(birthtimeMs || mtimeMs, mtimeMs) <= to + 1000;
+      // File times can be a little behind the clock, so allow a second either way.
+      return mtimeMs >= from - 1000 && Math.min(birthtimeMs || mtimeMs, mtimeMs) <= to + 1000;
     });
   }
   log(session, name) { return this.logs(session).find(p => basename(p) === name) || null; }
