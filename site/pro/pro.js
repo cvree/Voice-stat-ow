@@ -2,6 +2,7 @@ import { FIGHTS, GAMES, POINTS, TEAMS } from './fights.js';
 import { LEAD, RUN, STAGE, STEPS, deal, hudAt, kills, firstKill, firstKillRate, planSaid } from './run.js';
 import * as twitch from './video.js';
 import { sound } from '../room/sound.js';
+import { face } from '../room/art.js';
 
 const $ = id => document.getElementById(id);
 const view = $('view');
@@ -59,10 +60,11 @@ function next() {
   F = { f, video: g.video, teams: g.teams, kills: kills(f), t: 0, pick: null, shown: 0, over: false, player: null, own: !opts.video, lines: [], said: new Set() };
   document.body.dataset.scene = 'fight';
   pips();
-  const side = s => `<div class="team s${s}"><div class="badge">${logo(F.teams[s])}</div><h2>${name(s)}</h2><div class="five" id="five${s}">${'<i></i>'.repeat(5)}</div></div>`;
+  const side = s => `<div class="team s${s}"><div class="badge">${logo(F.teams[s])}</div><h2>${name(s)}</h2></div>`;
+  const five = s => `<ul class="five s${s}" id="five${s}" aria-label="${name(s)}">${'<li><img alt=""></li>'.repeat(5)}</ul>`;
   view.innerHTML = `<section class="hud">${side(0)}
       <div class="point" id="point"><small>${POINTS[f.p]}</small><b><span id="pct0"></span><span id="pct1"></span></b><small>${STAGE[f.s]}</small></div>
-    ${side(1)}</section>
+    ${side(1)}<div class="lineup">${five(0)}${five(1)}</div></section>
     <section class="stage${F.own ? ' own' : ''}" id="stage"><div id="screen" class="screen"></div>
       <div class="count" id="count" aria-hidden="true"><b id="n0">5</b><i>v</i><b id="n1">5</b></div><p class="shout" id="shout"></p></section>
     <section class="call" id="call"></section>`;
@@ -142,9 +144,12 @@ function draw() {
   if (key !== F.key) {
     F.key = key;
     for (const s of [0, 1]) {
-      [...$(`five${s}`).children].forEach((el, i) => el.classList.toggle('dead', hud.dead[s][i]));
-      $(`five${s}`).setAttribute('aria-label', `${hud.alive[s]} alive`);
-      $(`five${s}`).setAttribute('role', 'img');
+      [...$(`five${s}`).children].forEach((el, i) => {
+        const hero = hud.heroes[s][i], img = el.firstChild;
+        el.classList.toggle('dead', hud.dead[s][i]);
+        if (img.dataset.hero !== hero) { img.dataset.hero = hero; img.src = face(hero); }
+        img.alt = hud.dead[s][i] ? `${hero}, down` : hero;
+      });
       $(`n${s}`).textContent = hud.alive[s];
       $(`pct${s}`).textContent = `${hud.pct[s]}%`;
     }
@@ -157,8 +162,8 @@ function draw() {
     const k = down[down.length - 1];
     F.shown = down.length;
     const el = $('shout');
-    el.textContent = `${name(k.side)} lose${/s$/i.test(name(k.side)) ? '' : 's'} one`;
-    el.className = `shout s${1 - k.side}`;
+    el.innerHTML = `<img src="${face(k.hero)}" alt=""><span>${k.hero} down</span>`;
+    el.className = `shout s${k.side}`;
     void el.offsetWidth; el.classList.add('hit');
     sound.play(F.pick === null || k.side !== F.pick ? 'kill' : 'loss');
   }
@@ -194,7 +199,8 @@ function listen() {
     heard.length = 0;
     for (const r of e.results) heard.push(r[0].transcript);
     F.lines = [...done, ...heard];
-    const said = planSaid(F.lines);
+    const { heroes } = hudAt(F.f, Math.min(F.t, LEAD)), all = heroes.flat(), us = F.pick;
+    const said = us === null ? planSaid(F.lines, all, all) : planSaid(F.lines, heroes[us], heroes[1 - us]);
     for (const k of said) if (!F.said.has(k)) { sound.play('step'); $('call').querySelector(`[data-step=${k}]`)?.classList.add('on'); }
     F.said = said;
     for (const li of $('call').querySelectorAll('[data-step]')) li.classList.toggle('on', said.has(li.dataset.step));
@@ -231,13 +237,11 @@ function reveal() {
   $('count').dataset.up = won;
   sound.play(right ? 'win' : 'defeat');
   const verdict = F.pick === null ? 'No call' : right ? 'Called it' : 'Wrong call';
-  const span = Math.max(4, F.kills[F.kills.length - 1].at - LEAD);
   document.body.dataset.scene = 'result';
   $('call').innerHTML = `<div class="verdict ${right ? 'yes' : 'no'}"><h1>${verdict}</h1>
       <div class="won s${won}">${logo(F.teams[won])}<p><b>${name(won)} won it</b><span>${f.lost[1 - won]} kill${f.lost[1 - won] === 1 ? '' : 's'} to ${f.lost[won]}</span></p></div></div>
-    <figure class="line"><div class="track" role="img" aria-label="${F.kills.map(k => `${name(1 - k.side)} kill at ${Math.round(k.at - LEAD)} seconds`).join(', ')}">${F.kills.map(k => `<i class="s${1 - k.side}" style="left:${((k.at - LEAD) / span * 100).toFixed(1)}%"></i>`).join('')}</div>
-      <figcaption><span>First kill</span><span>${Math.round(F.kills[F.kills.length - 1].at - LEAD)} s</span></figcaption></figure>
-    <p class="fact">${first === null ? 'Both teams lost a player at the same moment.' : first === won ? `${name(first)} got the first kill and won the fight.` : `${name(first)} got the first kill and still lost.`} First kill wins ${Math.round(rate.won / rate.of * 100)}% of these fights.</p>
+    <ol class="down" aria-label="Who went down, in order">${F.kills.map(k => `<li class="s${k.side}"><img src="${face(k.hero)}" alt="${k.hero}, ${name(k.side)}"><span>${Math.round(k.at - LEAD)}s</span></li>`).join('')}</ol>
+    <p class="fact">${first === null ? 'Both teams lost a player at the same moment.' : first === won ? `${name(first)} took down ${F.kills[0].hero} first and won.` : `${name(first)} took down ${F.kills[0].hero} first and still lost.`} First kill wins ${Math.round(rate.won / rate.of * 100)}% of these fights.</p>
     ${opts.mic || F.lines.length ? `<p class="fact">Your plan had ${F.said.size} of ${STEPS.length} parts.${F.said.size < STEPS.length ? ` Missing: ${STEPS.filter(([k]) => !F.said.has(k)).map(x => x[1].toLowerCase()).join(', ')}.` : ''}</p>` : ''}
     <div class="row center"><button type="button" class="go" id="on"><span>${run.results.length < run.fights.length ? 'Next fight' : 'See your score'}</span></button><a class="plain" href="${twitch.link(F.video, f.t)}" target="_blank" rel="noopener"><span>Watch on Twitch</span></a></div>`;
   $('on').onclick = () => run.results.length < run.fights.length ? next() : score();

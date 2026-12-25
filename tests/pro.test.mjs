@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { access } from 'node:fs/promises';
 import { FIGHTS, GAMES, POINTS, TEAMS } from '../site/pro/fights.js';
+import { ROLE } from '../site/room/words.js';
+import { FACE } from '../site/room/art.js';
 import { LEAD, RUN, STAGE, deal, hudAt, kills, firstKill, firstKillRate, planSaid } from '../site/pro/run.js';
 
 test('every pro fight can be played and its winner matches its kills', () => {
@@ -39,12 +41,26 @@ test('the first kill rate leaves out fights that open with a trade', () => {
   assert.ok(r.of < FIGHTS.length && r.won / r.of > .7);
 });
 
+test('both teams always field one tank, two damage and two supports', () => {
+  FIGHTS.forEach((f, i) => { for (const team of hudAt(f, LEAD).heroes) assert.equal(team.map(h => ROLE[h]).sort().join(), 'damage,damage,support,support,tank', `fight ${i}: ${team}`); });
+});
+
 test('a spoken plan is read without commas', () => {
-  assert.deepEqual([...planSaid(["they have grav and we have beat let's use blade on ana go in three if we lose one back up"])].sort(), ['exit', 'ours', 'plan', 'theirs', 'timing']);
-  assert.deepEqual([...planSaid(['focus ana first'])], ['target']);
-  assert.equal(planSaid(['nice one', '']).size, 0);
+  const planSaidHere = lines => planSaid(lines, ['Genji', 'Lúcio'], ['Zarya', 'Ana']);
+  assert.deepEqual([...planSaidHere(["they have grav and we have beat let's use blade on ana go in three if we lose one back up"])].sort(), ['exit', 'ours', 'plan', 'theirs', 'timing']);
+  assert.deepEqual([...planSaidHere(['focus ana first'])], ['target']);
+  assert.equal(planSaidHere(['nice one', '']).size, 0);
+});
+
+test('an ult nobody in the fight has is not a call', () => {
+  assert.equal(planSaid(['they have grav'], ['Genji'], ['Ana']).size, 0);
 });
 
 test('every team has a name and a logo', async () => {
   for (const id of GAMES.flatMap(g => g.teams)) { assert.ok(TEAMS[id], id); await access(new URL(`../site/pro/teams/${id}.webp`, import.meta.url)); }
+});
+
+test('every hero with a picture has a role and a spoken name', () => {
+  for (const hero of Object.keys(FACE)) assert.ok(ROLE[hero], hero);
+  assert.deepEqual([...planSaid(['they have panopticon, we use catnap'], ['Jetpack Cat'], ['Domina'])].sort(), ['plan', 'theirs']);
 });
