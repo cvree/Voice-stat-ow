@@ -24,6 +24,8 @@ These are operating principles, not a certification that the prototype enforces 
 
 Discord carries the voice call over the internet. Software installation and model downloads also need network access. The intended transcription and deterministic review run locally after setup. The optional Ollama path is intended for a loopback-only model, but its configuration and data bundle require their own review.
 
+The Call It page loads its video from Twitch when "Watch the broadcast" is on. "Say my plan out loud" is off until the visitor turns it on. It uses the browser's own speech recognition, and some browsers send that audio to their maker. Voice Stat never receives it.
+
 The source’s model bundle removes some infrastructure identifiers, yet includes session details, names, notes, and evidence. It is not an anonymization guarantee. Keep it on the operator’s machine and inspect what is supplied before enabling it.
 
 ## Retention is not one deletion switch

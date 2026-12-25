@@ -55,6 +55,16 @@ The website source code is MIT licensed. Mentioning or linking a third-party too
 | Files | Owner | Terms |
 | --- | --- | --- |
 | Hero and map pictures in `site/assets/art/` | Blizzard Entertainment | Used in a fan project. Not covered by this repository's MIT license |
+| Team logos in `site/pro/teams/` | The esports teams shown | Used to name the teams. Not covered by this repository's MIT license |
 | `site/assets/barlow-condensed-800-italic.woff2` | The Barlow Project Authors | SIL Open Font License. The license text is in `site/assets/barlow-condensed-OFL.txt` |
 
 Voice Stat is not affiliated with or endorsed by Blizzard Entertainment. If you reuse this code, do not assume you may reuse the pictures.
+
+## The pro fights in Call It
+
+`site/pro/fights.js` holds 177 fights from Nepal games at the 2026 OWCS Midseason Championship. The sister project StatSparrOW read them off the broadcast's own scoreboard every half second: who is dead, the capture percent and who holds the point. `tools/pro_fights.py` writes the file from those readings.
+
+- The winner of a fight is the team that lost fewer players. Even trades are left out.
+- The readings do not say which player or hero died, so Call It does not either.
+- No team comms from these games exist here. Call It checks only what the visitor says.
+- The broadcast itself is not copied. It plays from Twitch, in Twitch's own player.
