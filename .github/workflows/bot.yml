@@ -1,0 +1,53 @@
+name: Check the Discord bot
+
+on:
+  push:
+    branches: [main]
+    paths: ['bot/**', 'tools/**', '.github/workflows/bot.yml']
+  pull_request:
+    paths: ['bot/**', 'tools/**', '.github/workflows/bot.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Bot tests
+        working-directory: bot
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+      - name: start.bat installs everything and reaches Discord
+        shell: pwsh
+        env:
+          DISCORD_TOKEN: not.a.token
+        run: |
+          $out = '' | cmd /c bot\start.bat 2>&1 | Out-String
+          Write-Output $out
+          if ($out -notmatch 'Discord did not accept the token') { exit 1 }
+          exit 0
+      - name: Spoken callout becomes text
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Speech
+          New-Item -ItemType Directory session | Out-Null
+          $voice = New-Object System.Speech.Synthesis.SpeechSynthesizer
+          $voice.SetOutputToWaveFile("$pwd\session\1.wav")
+          $voice.Speak('They used nano. Reset and regroup.')
+          $voice.Dispose()
+          '{"startedAt":"2026-01-01T00:00:00Z","tracks":[{"file":"1.wav","name":"Bee"}]}' | Set-Content session\session.json
+          bot\.venv\Scripts\python.exe tools\transcribe.py session -o comms.json --model tiny.en
+          Get-Content comms.json
+          if (-not (Select-String -Path comms.json -Pattern 'regroup' -Quiet)) { exit 1 }

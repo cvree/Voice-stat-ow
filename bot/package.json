@@ -1,0 +1,16 @@
+{
+  "name": "voice-stat-bot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Records scrim comms in Discord, transcribes them on this computer and opens Fight Room.",
+  "engines": { "node": ">=22.12" },
+  "scripts": {
+    "start": "node setup.mjs && node bot.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@discordjs/voice": "0.19.2",
+    "discord.js": "14.29.0"
+  }
+}

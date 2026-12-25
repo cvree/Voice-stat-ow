@@ -14,3 +14,7 @@ transcripts/
 *.mkv
 playwright-report/
 test-results/
+
+bot/data/
+bot/.venv/
+__pycache__/

@@ -13,6 +13,8 @@ Fight Room has four parts: Watch, Ults, Team and Your scrim. The [guide](fight-r
 | Finds and grades calls | A made-up scrim and unit tests | Real players, real transcripts |
 | Transcribes a Craig zip | A public speech clip packed like a Craig download, smallest model | A real Craig recording, Overwatch callouts, the default model |
 
+| Discord bot | Generated voices through the recorder, transcriber and Fight Room; the commands against a stand-in for Discord | A real Discord call, real players, an NVIDIA card |
+
 ## Available in this website
 
 | Capability | What it does | Limit |
