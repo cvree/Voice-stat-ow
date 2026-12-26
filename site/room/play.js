@@ -12,7 +12,7 @@ export function fightScript(R, log, number) {
   const items = [...setup, ...later].map(call => ({ kind: 'say', at: call.start, end: call.end, call }));
   for (const e of log.events) {
     if (e.at < from || e.at > to) continue;
-    if (e.type === 'kill' && e.at > fight.setupStart) items.push({ kind: 'kill', at: e.at, end: e.at, hero: e.victim.hero, player: e.victim.player, ours: e.victim.team === R.team, by: e.team === e.victim.team ? null : e.hero, killer: e.player });
+    if (e.type === 'kill' && e.at > fight.setupStart) items.push({ kind: 'kill', at: e.at, end: e.at, hero: e.victim.hero, player: e.victim.player, ours: e.victim.team === R.team, by: e.team === e.victim.team ? null : e.hero, killer: e.player, first: e === fight.kills[0] });
     if (e.type === 'ultimate_start' && !e.copied) items.push({ kind: 'ult', at: e.at, end: e.at, hero: e.hero, player: e.player, ours: e.team === R.team });
   }
   items.sort((a, b) => a.at - b.at);

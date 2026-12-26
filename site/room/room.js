@@ -6,6 +6,7 @@ import { parseTranscript, matchRoster, speakerFromFile } from './import.js';
 import { review, findOffset, ultLabel } from './grade.js';
 import { demoLog, demoSegments } from './demo.js';
 import { fightScript, pace, board, rounds, breakdown, awards } from './play.js';
+import { factors, mapFactors } from './factors.js';
 import { face, cut, mapArt } from './art.js';
 import { sound } from './sound.js';
 
@@ -161,7 +162,7 @@ function arrive(it, before) {
 }
 const ultOnly = hero => { const name = ultLabel(hero).replace(`${hero} `, ''); return name === 'ult' ? hero : name; };
 
-const killRow = it => `<div class="kill ${it.ours ? 'bad' : 'good'}">${it.by ? `<b>${esc(it.by)}</b><span class="a">${pic(it.by)}</span><i aria-hidden="true"></i>` : ''}<span class="b">${pic(it.hero)}</span><b>${esc(it.hero)}</b></div>`;
+const killRow = it => `<div class="kill ${it.ours ? 'bad' : 'good'}">${it.first ? '<em>First</em>' : ''}${it.by ? `<b>${esc(it.by)}</b><span class="a">${pic(it.by)}</span><i aria-hidden="true"></i>` : ''}<span class="b">${pic(it.hero)}</span><b>${esc(it.hero)}</b></div>`;
 function item(it, before) {
   if (it.kind === 'kill') return killRow(it);
   if (it.kind === 'ult') { const use = !it.ours && app.segments.length && R.ults.uses.find(u => u.player === it.player && Math.abs(u.at - it.at) < .1); return `<div class="cast ${it.ours ? 'us' : 'them'}">${art(it.hero)}<div><b>${esc(ultOnly(it.hero))}</b><span>${it.ours ? 'Our' : 'Their'} ${esc(it.hero)}</span>${use ? `<em class="${use.warned ? 'ok' : ''}">${use.warned ? `Called by ${esc(use.warned.who)}` : 'No warning'}</em>` : ''}</div></div>`; }
@@ -209,12 +210,27 @@ function star() {
   const kills = items.filter(i => i.kind === 'kill' && i.by && i.ours === (f.won === false)).map(i => i.by);
   return kills.sort((a, b) => kills.filter(k => k === b).length - kills.filter(k => k === a).length)[0];
 }
+const amount = n => Math.round(n).toLocaleString('en-US');
+// Why the fight went that way: the first death, who was being shot, and the ults.
+function why(f) {
+  const { log, charge } = now(), x = factors(log, charge, R.team, log.fights.find(l => l.number === f.number)), d = x.death;
+  if (!d) return '';
+  const hurt = d.taken ? `Took ${amount(d.taken)} damage from ${d.from} ${d.from === 1 ? 'player' : 'players'} in 5 seconds${d.healed ? `, healed ${amount(d.healed)}` : ''}. ` : '';
+  const after = d.rezzed ? 'Then got resurrected.' : d.trade ? `${d.ours ? 'We' : 'They'} got ${esc(d.trade.hero)} back ${d.trade.after < 1 ? 'right away' : `${d.trade.after.toFixed(1)}s later`}.` : `${d.ours ? 'We' : 'They'} did not trade it.`;
+  const most = x.damage && Math.max(1, ...x.damage.ours.concat(x.damage.theirs).map(p => p.taken));
+  const bars = (list, cls) => `<ul class="${cls}" aria-label="${esc(cls === 'us' ? R.team : R.foe)}">${list.map(p => `<li class="${p.died ? 'dead' : ''}" style="--w:${(p.taken / most).toFixed(3)}"><span>${pic(p.hero)}</span><i></i><b>${amount(p.taken)}</b><small>${esc(p.hero)}${p.died ? ', died' : ''}</small></li>`).join('')}</ul>`;
+  const held = x.held.filter(h => h.ours);
+  return `<div class="first ${d.ours ? 'them' : 'us'}"><span class="shot">${pic(d.hero)}</span><div><small>First death</small><b>${d.ours ? 'Our' : 'Their'} ${esc(d.hero)}</b><p>${d.by ? `${esc(d.by)} got the kill. ` : ''}${hurt}${after}</p></div></div>
+    ${x.damage ? `<h3>Damage taken</h3><div class="taken">${bars(x.damage.ours, 'us')}${bars(x.damage.theirs, 'them')}</div>` : ''}
+    <p class="spent"><span>Ults used <b class="us">${x.ults.ours}</b><b class="them">${x.ults.theirs}</b></span>${held.length ? `<span>Died with ult ready <b>${held.map(h => esc(h.hero)).join(', ')}</b></span>` : ''}</p>`;
+}
 function finish(fresh) {
   const { fight: f, plan: p } = P, next = R.fights.find(x => x.number === f.number + 1), missing = p.steps.filter(s => !s.done), comms = app.segments.length > 0;
   const line = !comms ? `We lost ${f.ourDeaths}. They lost ${f.theirDeaths}.` : !p.planned ? 'Nobody called a plan.' : p.followed === null ? `${p.caller} called a plan.` : !p.followed ? `${p.caller} called it. We didn't do it.` : f.won ? `${p.caller}'s plan worked.` : `We followed ${p.caller}'s plan and still lost.`;
   score(f.number);
   $('feed').insertAdjacentHTML('beforeend', `<section class="end ${f.won === null ? 'even' : f.won ? 'won' : 'lost'}${fresh ? ' fresh' : ''}">${art(star()).replace('loading="lazy"', '')}<h2>${f.won === null ? 'Draw' : f.won ? 'Victory' : 'Defeat'}</h2><p class="line">${esc(line)}</p>
-    ${p.jobs.length ? `<ul>${p.jobs.map(j => `<li class="${j.done === null ? 'na' : j.done ? 'yes' : 'no'}"><b>${j.done === null ? '–' : j.done ? '✓' : '✕'}</b><span>${esc(j.label)}<small>${esc(j.note)}</small></span></li>`).join('')}</ul>` : ''}
+    ${why(f)}
+    ${p.jobs.length ? '<h3>The plan</h3>' : ''}${p.jobs.length ? `<ul>${p.jobs.map(j => `<li class="${j.done === null ? 'na' : j.done ? 'yes' : 'no'}"><b>${j.done === null ? '–' : j.done ? '✓' : '✕'}</b><span>${esc(j.label)}<small>${esc(j.note)}</small></span></li>`).join('')}</ul>` : ''}
     ${!comms ? '' : missing.length ? `<p class="missing"><b>Never said</b> ${missing.map(s => `<span>${s.label}</span>`).join('')}</p>` : '<p class="missing"><b>Every step was said.</b></p>'}
     <div class="row">${next ? `<button type="button" class="go" data-act="fight" data-fight="${next.number}"><span>Next fight</span></button>` : '<button type="button" class="go" data-act="tab" data-tab="ults"><span>See the ults</span></button>'}<button type="button" class="plain" data-act="again"><span>Again</span></button></div></section>`);
   if (fresh && f.won !== null) sound.play(f.won ? 'win' : 'defeat');
@@ -290,7 +306,7 @@ function sweep(truth, won) {
 /* ---------- Team ---------- */
 function teamView() {
   const { people } = R.comms;
-  if (!people.length) return `<p class="empty">${app.segments.length ? 'No voice lines land on this map. Check the timing in Your scrim.' : 'Add your voice transcript to see who called what.'}</p>`;
+  if (!people.length) return `${firsts()}<p class="empty">${app.segments.length ? 'No voice lines land on this map. Check the timing in Your scrim.' : 'Add your voice transcript to see who called what.'}</p>`;
   const planned = R.plans.filter(p => p.planned), judged = planned.filter(p => p.followed !== null), kept = judged.filter(p => p.followed), title = awards(R);
   const bars = breakdown(R.calls).filter(k => k.n).sort((a, b) => (a.id === 'other') - (b.id === 'other') || b.n - a.n), top = Math.max(...bars.map(b => b.share));
   const chip = f => { const p = R.plans.find(x => x.fight === f.number); return `<button type="button" data-act="open" data-fight="${f.number}" class="${f.won === null ? 'even' : f.won ? 'won' : 'lost'}" aria-label="Fight ${f.number}, ${f.won === null ? 'even' : f.won ? 'won' : 'lost'}, ${!p.planned ? 'no plan' : p.followed ? 'plan followed' : p.followed === null ? 'plan called' : 'plan not followed'}"><b>${f.number}</b><i>${!p.planned ? '' : p.followed ? '✓' : p.followed === null ? '–' : '✕'}</i></button>`; };
@@ -299,15 +315,24 @@ function teamView() {
     return `<article class="card"><div class="splash">${art(p.hero)}</div><p class="title">${title[p.who].title}</p><h3>${esc(p.who)}</h3><p>${title[p.who].line}</p><dl><div><dt>Talk time</dt><dd>${Math.round(100 * p.share)}%</dd></div>${own.length ? `<div><dt>Own plans won</dt><dd>${own.filter(x => x.won).length}/${own.length}</dd></div>` : ''}${hits.length ? `<div><dt>Calls that worked</dt><dd>${hits.filter(h => h.worked).length}/${hits.length}</dd></div>` : ''}${main ? `<div><dt>Mostly calls</dt><dd class="text">${main.label}</dd></div>` : ''}</dl></article>`;
   };
   return `<section class="cards" aria-label="Players" tabindex="0">${people.map(card).join('')}</section>
+  ${firsts()}
   <div class="pair"><section class="plans"><h2>${kept.length ? `Won ${kept.filter(p => p.won).length} of ${kept.length} when we followed the plan` : 'No plan was followed'}</h2><div class="chips">${R.fights.map(chip).join('')}</div><p class="key"><span class="won">Won</span><span class="lost">Lost</span><span>✓ Followed</span><span>✕ Not followed</span></p><p class="hint">${planned.length} of ${R.plans.length} fights had a plan. We followed ${kept.length}${judged.length < planned.length ? ` of the ${judged.length} that could be checked` : ''}.</p></section>
   <section><h2>What we talk about</h2><ul class="bars">${bars.map(b => `<li><span>${b.label}</span><i style="--w:${b.share / top}"></i><b>${Math.round(100 * b.share)}%</b></li>`).join('')}</ul></section></div>
   ${R.debrief.length ? `<section><h2>Talk about these</h2><div class="talk">${R.debrief.map(d => `<button type="button" data-act="open" data-fight="${d.fight}" class="${d.good ? 'good' : ''}"><i>${d.fight}</i><span><b>${esc(d.title)}</b><small>${esc(d.ask)}</small></span></button>`).join('')}</div>
   <label class="habit">One thing for next scrim<input type="text" maxlength="200" data-change="habit" value="${esc(app.habit)}" placeholder="Say their ults before every fight"></label><button type="button" class="go" data-act="copy"><span>Copy for Discord</span></button></section>` : ''}`;
 }
+function firsts() {
+  const { log, charge } = now(), m = mapFactors(log, charge, R.team), top = Math.max(1, ...(m.taken || []).map(p => p.taken)), sum = (m.taken || []).reduce((n, p) => n + p.taken, 0) || 1;
+  if (!log.fights.length) return '';
+  const head = m.weDied.fights ? `Won ${m.weDied.won} of ${m.weDied.fights} when we died first` : 'We never died first';
+  return `<div class="pair"><section><h2>${head}</h2><p class="hint">${m.theyDied.fights ? `When they died first, we won ${m.theyDied.won} of ${m.theyDied.fights}.` : 'They never died first.'}${m.held ? ` We died with an ult ready ${m.held} ${m.held === 1 ? 'time' : 'times'}.` : ''}</p><ul class="firsts" aria-label="First deaths">${m.first.map(p => `<li class="${p.n ? '' : 'none'}"><span>${pic(p.hero)}</span><b>${p.n}</b><small>${esc(p.player)}</small></li>`).join('')}</ul></section>
+  ${m.taken ? `<section><h2>Damage taken</h2><ul class="bars">${m.taken.map(p => `<li><span>${esc(p.player)} <small>${amount(p.taken)}</small></span><i style="--w:${p.taken / top}"></i><b>${Math.round(100 * p.taken / sum)}%</b></li>`).join('')}</ul></section>` : ''}</div>`;
+}
 function summary() {
-  const { log } = now(), a = [], planned = R.plans.filter(p => p.planned), judged = planned.filter(p => p.followed !== null);
+  const { log, charge } = now(), m = mapFactors(log, charge, R.team), a = [], planned = R.plans.filter(p => p.planned), judged = planned.filter(p => p.followed !== null);
   a.push(`**${log.map}: ${R.team} vs ${R.foe}**${app.demo ? ' (made-up demo scrim)' : ''}`, `Fights won: ${R.fights.filter(f => f.won).length} of ${R.fights.length}`,
     `Plan called: ${planned.length} of ${R.plans.length} fights. Followed: ${judged.filter(p => p.followed).length} of ${judged.length}.`, `Enemy ults called ahead: ${R.ults.uses.filter(u => u.warned).length} of ${R.ults.uses.length}`);
+  a.push(`First deaths: won ${m.weDied.won} of ${m.weDied.fights} when we died first, ${m.theyDied.won} of ${m.theyDied.fights} when they did.`);
   for (const t of R.ults.trackers) a.push(`${t.who} ult tracking: ${t.right} of ${t.graded} right${t.averageMiss === null ? '' : `, ${Math.round(t.averageMiss)} points off on % calls`}`);
   a.push('');
   for (const d of R.debrief) a.push(`Fight ${d.fight}: ${d.title}. ${d.why} ${d.ask}`);
