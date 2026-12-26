@@ -8,9 +8,9 @@ Fight Room plays your scrim fights back with the comms on screen. It joins a Scr
 
 | Part | What you see |
 | --- | --- |
-| Watch | One fight at a time, played back. Both teams' ult charge, the kill feed, each line as it was said, the fight plan filling in, and whether the plan was followed |
+| Watch | One fight at a time, played back. Both teams' ult charge, the kill feed, each line as it was said, the fight plan filling in, whether the plan was followed, and what decided it: the first death, damage taken and ults used |
 | Ults | How many ult calls each tracker got right, a game where you guess the charge against them, every call they made, and the enemy ults nobody warned about |
-| Team | A card for each player, how many plans were called, followed and won, what the team talks about, and a few fights to talk over |
+| Team | A card for each player, who dies first and how often you win from there, who takes the damage, how many plans were called, followed and won, what the team talks about, and a few fights to talk over |
 | Your scrim | Add your log and transcript, match speakers to players, and set the timing |
 
 Tap any line or call to see what was said and why it was marked that way. If it was not a real call, take it out of the count.
@@ -44,6 +44,23 @@ The log records the second each ult came up, was used and ended. It does not rec
 The shape between the two ends has not been checked against a real scoreboard. Fight Room measures this on every scrim: players read their own percentage off the HUD, so whenever someone says "my nano is 80", the gap to the rebuilt value is shown as the chart check.
 
 A test on Parsertime's April 2, 2026 sample log shows why unfinished curves are not graded. Predicting an ult's total cost from the same hero's other ults missed by 23 percent at the median, over 26 ults.
+
+## What decided a fight
+
+These come from the game log alone, so they show even without a transcript.
+
+| Shown | Rule |
+| --- | --- |
+| First death | The first kill of the fight, with the damage and healing that player took in the 5 seconds before |
+| Traded | The other team lost someone within 5 seconds of the first death |
+| Damage taken | Every hit from 12 seconds before the first kill, the same look back Parsertime uses, to the last kill. Needs damage logging |
+| Ults used | Ults started in that same stretch |
+| Died with ult ready | The ult was up at the moment of death |
+| Damage taken, whole map | The game's own running total, which is in every ScrimTime log |
+
+On Parsertime's April 2, 2026 sample log the damage rows add up to the game's own damage taken stat for all ten players. Across its ten public logs, the team that lost the first player lost 122 of the 153 fights that had a winner. That shows the two go together. It does not show that the first death caused the loss.
+
+The limits are kept in `FACTORS` in `site/room/factors.js`.
 
 ## What the results mean
 

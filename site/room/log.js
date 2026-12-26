@@ -36,6 +36,7 @@ function shape(f) {
     }
     case 'mercy_rez': return f.slice(1, 8).some(v => !v) ? null : { ...who(2), victim: who(5) };
     case 'damage': case 'healing': return { ...who(2), victim: who(5), amount: num(f[9]) };
+    case 'player_stat': return { round: num(f[2]), ...who(3), taken: num(f[15]) };
     default: return Number.isFinite(t) ? {} : null;
   }
 }

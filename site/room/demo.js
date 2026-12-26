@@ -37,6 +37,9 @@ export function demoLog(ults = ULTS) {
   for (const p of PLAYERS) push(0, 'hero_spawn', p[1], p[0], p[2], 0, 0);
   const charge = Object.fromEntries(PLAYERS.map(p => [p[0], 0]));
   const up = new Set(), active = {}, down = {};
+  // Before someone dies the other team shoots them; the rest of the time the tank soaks up the most.
+  const pick = (list, i, t) => list[[0, 0, 0, 1, 1, 2, 2, 3, 4][Math.floor(Math.abs(Math.sin(i * 12.9 + t * 78.2)) * 43758) % 9] % list.length];
+  const dying = (list, t) => list.find(p => KILLS.some(k => k[2] === p[0] && k[0] > t - 1 && k[0] - t <= 4));
   const wobble = (i, t) => 1 + .35 * Math.sin(i * 7.3 + t * .61) + .2 * Math.sin(i * 3.1 + t * .23);
   for (let t = 1; t <= 474; t++) {
     const heat = Math.min(...KILLS.map(k => Math.abs(k[0] - 3 - t))) < 9 ? 1.5 : t % 45 > 12 ? .62 : .3;
@@ -48,8 +51,9 @@ export function demoLog(ults = ULTS) {
       }
       for (const k of KILLS) if (k[2] === name && k[0] > t - 1 && k[0] <= t) down[name] = k[0] + 9;
       if (down[name] > t || active[name] > t) return;
-      const rival = PLAYERS.find(p => p[1] !== team && !(down[p[0]] > t)) || PLAYERS.find(p => p[1] !== team);
-      const mate = PLAYERS.find((p, j) => p[1] === team && j !== i);
+      const living = PLAYERS.filter(p => p[0] !== name && !(down[p[0]] > t)), rivals = living.filter(p => p[1] !== team), mates = living.filter(p => p[1] === team);
+      const rival = i % 5 < 3 && dying(rivals, t) || pick(rivals, i, t) || PLAYERS.find(p => p[1] !== team);
+      const mate = dying(mates, t) || pick(mates, i, t) || PLAYERS.find((p, j) => p[1] === team && j !== i);
       const w = Math.max(.1, wobble(i, t)) * heat, d = dps * w, h = hps * w;
       if (d > 1) push(t, 'damage', team, name, hero, ...who(rival[0]), 'Primary Fire', d.toFixed(2), 0, 0);
       if (h > 1) push(t, 'healing', team, name, hero, ...who(mate[0]), 'Primary Fire', h.toFixed(2), 0);
