@@ -1,5 +1,7 @@
 # Discord bot
 
+New here? [See it work first](../automation/).
+
 The bot sits in your voice channel, records the players who agree, writes the transcript and opens it in Fight Room. It runs on your own computer, so there is nothing to pay for: no server, no subscription and no AI service.
 
 **Not tested yet:** a real Discord call. Everything after the voice arrives has been run from start to finish with generated voices. Do a [ten-minute test call](#the-soak-test-that-decides-the-capture-path) before you trust it with a scrim.

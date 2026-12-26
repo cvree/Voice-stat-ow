@@ -9,7 +9,7 @@ test('preview serves public assets and docs at root and project subpaths, withou
   const base=await new Promise((resolve,reject)=>{
    let output='';child.stdout.on('data',chunk=>{output+=chunk;const m=output.match(/http:\/\/127\.0\.0\.1:\d+/);if(m)resolve(m[0]);});child.on('error',reject);child.on('exit',code=>reject(new Error(`Preview exited before ready: ${code}`)));
   });
-  for(const path of ['/','/lab.html','/room/','/pro/','/docs/','/docs/privacy.html','/styles.css','/app.js','/data.js','/downloads/synthetic-review.json','/voice-stat-ow/','/voice-stat-ow/docs/getting-started.html','/voice-stat-ow/assets/mark.svg']){
+  for(const path of ['/','/lab.html','/room/','/pro/','/automation/','/docs/','/docs/privacy.html','/styles.css','/app.js','/data.js','/downloads/synthetic-review.json','/voice-stat-ow/','/voice-stat-ow/docs/getting-started.html','/voice-stat-ow/assets/mark.svg']){
    const response=await fetch(base+path);assert.equal(response.status,200,path);assert.ok((await response.text()).length>0,path);assert.equal(response.headers.get('x-content-type-options'),'nosniff');
   }
   for(const path of ['/.env','/README.md','/package.json','/../README.md','/unknown-page'])assert.equal((await fetch(base+path)).status,404,path);
