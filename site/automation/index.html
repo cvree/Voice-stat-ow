@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0c1830">
+  <meta name="description" content="Type /scrim start, play, type /scrim stop. The free Discord bot writes down your comms and opens them in Fight Room.">
+  <meta property="og:title" content="You play. The bot takes notes.">
+  <meta property="og:description" content="Type /scrim start, play, type /scrim stop. The free Discord bot does the rest.">
+  <meta property="og:type" content="website">
+  <title>Automation: Voice Stat</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/mark.svg">
+  <link rel="preload" href="../assets/barlow-condensed-800-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="automation.css">
+  <script type="module" src="../app.js"></script>
+  <script type="module" src="automation.js"></script>
+</head>
+<body class="auto">
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar">
+  <a class="brand" href="../"><img src="../assets/mark.svg" width="34" height="34" alt=""><span>Voice Stat</span></a>
+  <nav aria-label="Main"><a href="../room/">Fight Room</a><a href="../pro/">Call It</a><a href="./" aria-current="page">Automation</a><a href="../docs/">Docs</a></nav>
+</header>
+<main id="main">
+  <section class="intro" aria-labelledby="title">
+    <div class="words">
+      <h1 id="title">You play. <span>The bot takes notes.</span></h1>
+      <p>A free Discord bot that listens to your scrim and writes down who said what.</p>
+    </div>
+    <div class="try">
+      <img class="bot" src="../assets/art/cut/bastion.webp" width="760" height="414" alt="" fetchpriority="high">
+      <div class="chat" data-chat data-step="start">
+        <div class="body" data-body>
+          <p class="big">Two messages. That's it.</p>
+          <p class="tip">Try it here. Nothing is recorded.</p>
+        </div>
+        <ul class="squadline" aria-label="Your team">
+          <li data-who="You"><img src="../assets/art/face/tracer.webp" width="56" height="56" alt=""><span>You</span></li>
+          <li data-who="Rook"><img src="../assets/art/face/winston.webp" width="56" height="56" alt=""><span>Rook</span></li>
+          <li data-who="Quill"><img src="../assets/art/face/sojourn.webp" width="56" height="56" alt=""><span>Quill</span></li>
+          <li data-who="Mira"><img src="../assets/art/face/kiriko.webp" width="56" height="56" alt=""><span>Mira</span></li>
+          <li data-who="Bell"><img src="../assets/art/face/lucio.webp" width="56" height="56" alt=""><span>Bell</span></li>
+        </ul>
+        <div class="send" data-send><code>/scrim start</code><button type="button" class="go" data-act="start" hidden><span>Send</span></button></div>
+      </div>
+      <p class="sr" role="status" data-status></p>
+    </div>
+  </section>
+
+  <section class="steps3" aria-label="The three steps">
+    <article class="s1"><b aria-hidden="true">1</b><h2>Type <i>/scrim start</i></h2><p>The bot joins your voice channel and asks who wants to be recorded.</p><img src="../assets/art/cut/sojourn.webp" width="537" height="560" alt="" loading="lazy" decoding="async"></article>
+    <article class="s2"><b aria-hidden="true">2</b><h2>Play your scrim</h2><p>It records the players who pressed Agree. You have nothing to click.</p><img src="../assets/art/cut/genji.webp" width="665" height="560" alt="" loading="lazy" decoding="async"></article>
+    <article class="s3"><b aria-hidden="true">3</b><h2>Type <i>/scrim stop</i></h2><p>It turns the voices into text, then opens your scrim in Fight Room.</p><img src="../assets/art/cut/winston.webp" width="749" height="560" alt="" loading="lazy" decoding="async"></article>
+  </section>
+
+  <section class="team setup" id="setup" aria-labelledby="setup-title">
+    <h2 id="setup-title">Set it up once</h2>
+    <p class="need">You need a Windows PC that stays on while you play. The one you play on is best.</p>
+    <button type="button" class="plain" data-share hidden><span>Send this page to my PC</span></button>
+    <ol>
+      <li><h3>Download it</h3><p>Get the <a href="https://github.com/cvree/Voice-stat-ow/archive/refs/heads/main.zip">zip file</a> and unzip it.</p></li>
+      <li><h3>Open start.bat</h3><p>It is in the bot folder, and it installs what it needs. If it asks you to close it and open it again, do that.</p></li>
+      <li><h3>Paste your token</h3><p>On <a href="https://discord.com/developers/applications">Discord's developer page</a>, press New Application, then Bot, then Reset Token. Copy it into the window. Never share it.</p></li>
+      <li><h3>Add it to your server</h3><p>The window gives you a link. Open it and pick your server.</p></li>
+    </ol>
+    <div class="starts"><a class="go" href="https://github.com/cvree/Voice-stat-ow/archive/refs/heads/main.zip"><span>Download the bot</span></a><a class="plain" href="../docs/discord-bot.html"><span>Full guide</span></a></div>
+  </section>
+
+  <section class="know" aria-labelledby="know-title">
+    <h2 id="know-title">Before your first scrim</h2>
+    <ul>
+      <li class="new"><h3>Test it first</h3><p>The bot is new and has not been tried in a real Discord call yet. Start with two people for ten minutes.</p></li>
+      <li><h3>Get kills and ults too</h3><p>Host with ScrimTime, with damage and healing logging on. The bot finds the game log if it runs on a PC that was in the game.</p></li>
+      <li><h3>Everyone chooses</h3><p>Nobody is recorded until they press Agree. Type /scrim forget to delete your voice and your lines.</p></li>
+      <li><h3>It stays on your PC</h3><p>Recordings and text are saved on the PC running the bot. There is nothing to pay.</p></li>
+    </ul>
+  </section>
+</main>
+<footer class="foot">
+  <nav aria-label="Footer"><a href="../docs/">Docs</a><a href="../docs/privacy.html">Privacy</a><a href="https://github.com/cvree/Voice-stat-ow" data-repository-link>Source code</a></nav>
+  <p>Voice Stat is a fan project. It is not affiliated with Blizzard. Overwatch and its art belong to Blizzard Entertainment.</p>
+</footer>
+</body>
+</html>

@@ -12,7 +12,7 @@ await writeFile(resolve(dist,'.nojekyll'),'');
 const docList=[['index','Overview'],['getting-started','Getting started'],['architecture','Architecture'],['feature-status','Feature status'],['hardware','Hardware & costs'],['privacy','Privacy & retention'],['discord-bot','Discord bot'],['transcription','Auto-transcription'],['parsertime','ScrimTime & Parsertime'],['comms-metrics','Comms metrics'],['pilot','Pilot protocol'],['roadmap','Roadmap'],['fight-room','Fight Room'],['tool-landscape','Tools in other games'],['demo','Demo & data contract'],['contributing','Contributing'],['deployment','Deploy the website'],['provenance','Sources & provenance']];
 await mkdir(resolve(dist,'docs'),{recursive:true});
 const home=await readFile(resolve(root,'site/index.html'),'utf8');
-const forDocs=html=>html.replaceAll('href="./"','href="../"').replaceAll('src="assets/','src="../assets/').replaceAll('href="docs/"','href="./"').replaceAll('href="docs/','href="').replaceAll('href="room/','href="../room/').replaceAll('href="pro/','href="../pro/');
+const forDocs=html=>html.replaceAll('href="./"','href="../"').replaceAll('src="assets/','src="../assets/').replaceAll('href="docs/"','href="./"').replaceAll('href="docs/','href="').replaceAll('href="room/','href="../room/').replaceAll('href="pro/','href="../pro/').replaceAll('href="automation/','href="../automation/');
 const header=forDocs(home.match(/<header[\s\S]*?<\/header>/)[0]);
 const footer=forDocs(home.match(/<footer[\s\S]*?<\/footer>/)[0]);
 for(const [key,title]of docList){
