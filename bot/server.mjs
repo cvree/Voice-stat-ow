@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { isIP } from 'node:net';
 import { networkInterfaces } from 'node:os';
 import { basename, extname, resolve, sep } from 'node:path';
+import { finished } from './progress.mjs';
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.woff2': 'font/woff2', '.ogg': 'audio/ogg', '.txt': 'text/plain; charset=utf-8' };
 
@@ -36,7 +37,16 @@ export function sessionView(store, session) {
   return { id: session.id, state: session.state, files, audio, sessions };
 }
 
-export function serve({ store, site, port, homeNetwork }) {
+// Keeps the page's connection open and sends every change down it.
+function sendLive(req, res, progress) {
+  res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8' });
+  const send = (type, data) => res.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
+  send('all', progress.all());
+  const leave = progress.watch(send), beat = setInterval(() => send('beat', 0), 10_000);
+  res.on('close', () => { leave(); clearInterval(beat); });
+}
+
+export function serve({ store, site, port, homeNetwork, live = new Map() }) {
   const root = resolve(site);
   const server = createServer((req, res) => {
     const end = code => { res.writeHead(code, { 'Content-Type': 'text/plain' }); res.end(code === 404 ? 'Not found' : 'Not allowed'); };
@@ -55,6 +65,10 @@ export function serve({ store, site, port, homeNetwork }) {
         const session = id === 'latest' ? store.list().find(s => s.state === 'ready') : store.get(id);
         if (!session) return end(404);
         if (!kind) { res.writeHead(200, { 'Content-Type': TYPES['.json'] }); res.end(JSON.stringify(sessionView(store, session))); return; }
+        if (kind === 'live') {
+          const progress = live.get(session.id) || (session.state === 'ready' && finished(session, store.transcript(session.id), store.logs(session).length));
+          return progress ? sendLive(req, res, progress) : end(404);
+        }
         const path = kind === 'comms.json' ? store.path(session.id, 'comms.json')
           : kind === 'voice' ? session.tracks.some(t => t.file === name) && store.path(session.id, name)
           : kind === 'log' ? store.log(session, name) : null;
@@ -73,3 +87,4 @@ export function serve({ store, site, port, homeNetwork }) {
 }
 
 export const roomLink = (store, port, id, host = '127.0.0.1') => `http://${host}:${port}/room/#bot=${store.key}/${id}`;
+export const livePage = (store, port, id, host = '127.0.0.1') => `http://${host}:${port}/live/#bot=${store.key}/${id}`;

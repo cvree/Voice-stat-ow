@@ -6,10 +6,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { OggOpus, SILENCE, crc, samplesIn } from '../ogg.mjs';
+import { Progress, keepPosted, recordingText, writingText } from '../progress.mjs';
 import { Track } from '../recorder.mjs';
 import { serve } from '../server.mjs';
 import { Recording } from '../session.mjs';
 import { Store } from '../store.mjs';
+import { transcribe } from '../transcribe.mjs';
 
 const temp = () => mkdtempSync(join(tmpdir(), 'voice-stat-'));
 const speech = Buffer.from([0xf8, 1, 2, 3]); // 20 ms
@@ -155,4 +157,102 @@ test('the server gives a scrim only to someone with the key', async t => {
   for (const path of ['/bot/wrong/latest', `${base}/voice/session.json`, `${base}/voice/..%2Fsession.json`, `${base}/log/Log-old.txt`, `/bot/${store.key}/..`, '/..%2Fkey.txt', '/%2e%2e/secret.txt', `/${encodeURIComponent(join(folder, 'secret.txt'))}`, '/%'])
     assert.equal((await ask(port, path)).code, 404, path);
   assert.equal((await ask(port, base, { Host: 'evil.example' })).code, 403);
+});
+
+const step = (progress, ...events) => events.forEach(e => progress.apply(e));
+const started = (now = Date.now) => {
+  const p = new Progress({ id: '20260101-000000', names: ['Bee', 'Ant'], now });
+  step(p, { type: 'voice', who: 'Bee', blocks: [[0, 10], [20, 30]], length: 60 }, { type: 'voice', who: 'Ant', blocks: [], length: 60 }, { type: 'turn', who: 'Bee' });
+  return p;
+};
+
+test('progress follows the transcriber and the time left comes from its real speed', () => {
+  let now = 0;
+  const p = started(() => now);
+  assert.equal(p.stage, 'writing');
+  assert.equal(p.left(), null);
+  now = 30_000;
+  step(p, { type: 'line', who: 'Bee', start: 1, end: 2, text: 'Go now.' }, { type: 'read', who: 'Bee', at: 10, percent: 50 });
+  assert.equal(p.left(), 30);
+  assert.match(writingText(p), /50%\*\*, under a minute left[\s\S]*Bee  ▰▰▰▰▰▱▱▱▱▱ 1 line\n/);
+  assert.ok(!writingText(p).includes('Go now'));
+  assert.ok(writingText(p, { lines: true }).includes('Go now'));
+  step(p, { type: 'restart' });
+  assert.deepEqual([p.lines.length, p.percent, p.left()], [0, 0, null]);
+  p.ready(1);
+  assert.equal(p.state().percent, 100);
+});
+
+test('someone who takes their voice back disappears from the live view and stays gone', () => {
+  const p = started(), sent = [];
+  p.watch((type, data) => sent.push([type, data]));
+  step(p, { type: 'line', who: 'Bee', start: 1, end: 2, text: 'Go now.' });
+  p.drop('Bee');
+  step(p, { type: 'line', who: 'Bee', start: 3, end: 4, text: 'More.' }, { type: 'turn', who: 'Bee' }, { type: 'read', who: 'Bee', at: 10, percent: 50 });
+  assert.deepEqual([p.people.map(x => x.name), p.lines, p.turn, p.percent], [['Ant'], [], null, 50]);
+  assert.deepEqual(sent.findLast(([type]) => type === 'all')[1].lines, []);
+  assert.ok(!JSON.stringify(p.all()).includes('Bee'));
+});
+
+test('while recording, everyone can see whose voice arrives', () => {
+  let now = 0;
+  const heard = new Track(join(temp(), 'a.ogg'), () => now), silent = new Track(join(temp(), 'b.ogg'), () => now), broken = new Track(join(temp(), 'c.ogg'), () => now);
+  for (const from of [5, 5.3, 9]) for (let i = 1; i <= 10; i++) { now = from + i * .02; heard.push(speech); }
+  for (let i = 0; i < 60; i++) broken.push(Buffer.from([0xf8, 9, 9, 0xfa, 0xfa]));
+  assert.equal(heard.voice.length, 2);
+  const p = new Progress({ id: '20260101-000000', stage: 'recording' });
+  p.hear([{ name: 'Bee', track: heard }, { name: 'Ant', track: silent }, { name: 'Cat', track: broken }], now);
+  assert.deepEqual(p.people.map(x => x.talking), [true, false, false]);
+  assert.match(recordingText(p), /Bee  talked 0:00\nAnt  nothing heard yet\nCat  sound is breaking up/);
+  p.stop(['Bee']);
+  assert.deepEqual([p.stage, p.people.map(x => x.name)], ['waiting', ['Bee']]);
+  clearTimeout(p.timer); for (const t of [heard, silent, broken]) t.close();
+});
+
+test('the Discord message is edited only when it changes, and once more at the end', async () => {
+  const p = started(), edits = [];
+  const done = keepPosted(p, async text => edits.push(text), () => writingText(p), 20);
+  for (let i = 0; i < 5; i++) step(p, { type: 'line', who: 'Bee', start: i, end: i + 1, text: 'Go.' });
+  await new Promise(r => setTimeout(r, 60));
+  assert.equal(edits.length, 1);
+  p.ready(0);
+  await done();
+  assert.equal(edits.length, 2);
+  assert.match(edits[1], /Transcript written\.\*\* 5 lines/);
+});
+
+test('the transcriber reports steps, and other output still reaches the window', async () => {
+  const folder = temp(), events = [], said = [];
+  mkdirSync(join(folder, 'tools'));
+  writeFileSync(join(folder, 'tools', 'transcribe.py'), 'import sys, time\nw = sys.stdout\nw.write(\'{"type":"tu\'); w.flush(); time.sleep(.05)\nw.write(\'rn","who":"Zo\\u00eb"}\\nplain words\\n{"type":"note","text":"Wrote it"}\\n\')\n');
+  await transcribe({ python: process.platform === 'win32' ? 'python' : 'python3', root: folder, folder, model: 'x', words: '', report: e => events.push(e), log: t => said.push(t) });
+  assert.deepEqual(events, [{ type: 'turn', who: 'Zoë' }]);
+  assert.deepEqual(said, ['plain words', 'Wrote it']);
+});
+
+test('the Live page gets everything so far, then every line as it is written', async t => {
+  const store = new Store(temp()), receiver = new Receiver();
+  const rec = new Recording({ store, channel: 'Scrim', receiver, manual: 0 });
+  rec.agree('1', 'Bee'); receiver.speak('1');
+  const session = rec.finish(), live = new Map();
+  const server = await serve({ store, site: temp(), port: 0, homeNetwork: false, live });
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  const { port } = server.address(), path = `/bot/${store.key}/${session.id}/live`;
+  assert.equal((await ask(port, path)).code, 404); // Neither finished nor being worked on.
+  const p = started(); live.set(session.id, p);
+  assert.equal((await ask(port, path.replace(store.key, 'wrong'))).code, 404);
+  let text = '';
+  const wait = async re => { for (let i = 0; i < 100 && !re.test(text); i++) await new Promise(r => setTimeout(r, 10)); assert.match(text, re); };
+  const req = request({ port, path, host: '127.0.0.1' }, res => res.setEncoding('utf8').on('data', d => { text += d; }).on('error', () => {})); req.on('error', () => {}).end();
+  await wait(/event: all\ndata: \{.*"stage":"writing"/);
+  step(p, { type: 'line', who: 'Bee', start: 1, end: 2, text: 'Go now.' });
+  await wait(/event: line\ndata: \{"who":"Bee","start":1,"end":2,"text":"Go now\."\}\n\n/);
+  assert.equal(p.watchers.size, 1);
+  req.destroy();
+  for (let i = 0; i < 100 && p.watchers.size; i++) await new Promise(r => setTimeout(r, 10));
+  assert.equal(p.watchers.size, 0);
+  live.clear(); store.saveTranscript(session.id, { speakers: [{ name: 'Bee', segments: [{ start: 1, end: 2, text: 'Go now.' }] }] }); session.state = 'ready'; store.save(session);
+  text = '';
+  request({ port, path, host: '127.0.0.1' }, res => res.setEncoding('utf8').on('data', d => { text += d; }).on('error', () => {})).on('error', () => {}).end();
+  await wait(/"stage":"ready".*"text":"Go now\."/);
 });

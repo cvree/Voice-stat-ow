@@ -23,7 +23,7 @@ The first start downloads the speech tools. With an NVIDIA card that is about 1.
 | Type in Discord | What happens |
 | --- | --- |
 | `/scrim start` | The bot joins your voice channel and posts Agree and Don't record me buttons |
-| `/scrim stop` | It leaves, writes the transcript and opens Fight Room on its computer |
+| `/scrim stop` | It leaves and writes the transcript. You can watch every line land |
 | `/scrim name` | Saves your Overwatch name, so Fight Room matches you to the right player |
 | `/scrim forget` | Deletes your voice and your lines from every saved scrim |
 
@@ -31,6 +31,24 @@ The first start downloads the speech tools. With an NVIDIA card that is about 1.
 - Someone who joins late gets a message asking them to choose.
 - The bot stops by itself when everyone has left for a minute, or after five hours.
 - If the window closes during a scrim, open it again. The transcript is made from what was saved.
+
+## Watch it work
+
+You can follow the bot in two places, from `/scrim start` until the transcript is done. [See the Live page with a made-up scrim](../live/).
+
+| When | In Discord | On the Live page |
+| --- | --- | --- |
+| Recording | How long each player has talked, or that nothing was heard yet. Updated every 15 seconds | Each player's voice as it arrives, and who is talking now |
+| Getting ready | The size of the speech model download, the first time only | The same, then who talked when |
+| Writing | A bar and a line count for each player, the percentage and the time left. Updated every 5 seconds | Every line as it is written, with ults marked |
+| Done | A new message, so you get a notification | A button to Fight Room |
+
+- The Live page opens by itself on the computer running the bot. The window prints the link too. Set `OPEN_BROWSER=no` to stop pages from opening.
+- The percentage is the share of the talking that is written down. The time left comes from how fast this computer has gone so far, so it shows once a tenth is done.
+- If a player shows "nothing heard yet" or "sound is breaking up", fix that before you play on.
+- The words themselves only appear in Discord if `POST_TRANSCRIPT` is on.
+- The whole team is written from the start of the scrim, not one player at a time.
+- If the window closes while it writes, open it again. It starts that transcript over and posts in the same channel.
 
 ## The game log
 
@@ -44,6 +62,7 @@ Copy a line from `bot/.env.example` into `bot/.env`, then start the bot again.
 | --- | --- | --- |
 | `HOME_NETWORK` | Lets another computer at home open Fight Room from a spare PC. The window prints the link. Windows asks once to let Node.js through the firewall | no |
 | `POST_TRANSCRIPT` | Also posts the transcript file in the Discord channel, for teammates to add to Fight Room | no |
+| `OPEN_BROWSER` | Opens the Live page and Fight Room by itself | yes |
 | `KEEP_AUDIO_DAYS` | Deletes voice after this many days | 14 |
 | `LOG_FOLDER` | Where the Workshop logs are, if not in Documents | found by itself |
 | `MODEL` | Speech model | large-v3-turbo with an NVIDIA card, small without |
@@ -60,7 +79,7 @@ Tell everyone who might be heard that a recording bot is there. The rules on rec
 - Discord encrypts every voice call from end to end. `@discordjs/voice` 0.19.2 takes part in that encryption through `@snazzah/davey`. The versions are fixed in `bot/package-lock.json`.
 - Each player gets one Ogg file. The gaps are filled with silence, so second 90 of the file is second 90 of the recording.
 - A piece of voice that arrives still locked is dropped and counted. The count is `lost` in the `session.json` file of that scrim. A handful is normal.
-- `tools/transcribe.py` turns the files into text after the scrim, at low priority.
+- `tools/transcribe.py` turns the files into text after the scrim, at low priority. It reports each step, and `bot/progress.mjs` passes that on to Discord and the Live page.
 
 ## The soak test that decides the capture path
 
