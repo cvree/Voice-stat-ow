@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0c1830">
+  <meta name="description" content="Watch your scrim comms get written down: every player's voice, every line as it lands, and how long is left.">
+  <title>Live transcript: Voice Stat</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/mark.svg">
+  <link rel="preload" href="../assets/barlow-condensed-800-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="live.css">
+  <script type="module" src="live.js"></script>
+</head>
+<body class="live" data-stage="waiting">
+<a class="skip" href="#feed">Skip to the transcript</a>
+<header class="bar">
+  <a class="brand" href="../"><img src="../assets/mark.svg" width="34" height="34" alt=""><span>Voice Stat</span></a>
+  <nav aria-label="Main"><a href="../room/">Fight Room</a><a href="../pro/">Call It</a><a href="../automation/">Automation</a><a href="../docs/">Docs</a></nav>
+</header>
+<main>
+  <section class="now" aria-labelledby="stage">
+    <p class="sample" id="sample" hidden>Example with a made-up scrim</p>
+    <h1 id="stage">Connecting</h1>
+    <div class="big"><b id="number"></b><p id="detail"></p></div>
+    <ol class="track" id="track" aria-label="Steps"><li><span>Record</span></li><li><span>Get ready</span></li><li><span>Write</span></li><li><span>Done</span></li></ol>
+    <p class="sr" role="status" id="status"></p>
+  </section>
+  <section class="voices" aria-label="Players"><ul id="voices"></ul></section>
+  <section class="named" id="named" aria-label="Ults named so far" hidden><h2>Ults named</h2><ul id="ults"></ul></section>
+  <section class="words" aria-label="Transcript">
+    <div class="feed" id="feed" tabindex="0"><p class="empty" id="empty"><img src="../assets/art/cut/bastion.webp" width="760" height="414" alt=""><span></span></p></div>
+    <button type="button" class="newer" id="newer" hidden></button>
+  </section>
+  <div class="deck" id="deck" hidden><a class="go" id="open" href="../room/"><span>Open Fight Room</span></a><button type="button" class="plain" id="again" hidden><span>Again</span></button></div>
+</main>
+<noscript><p class="empty">This page shows live progress, so it needs JavaScript.</p></noscript>
+</body>
+</html>

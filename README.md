@@ -42,6 +42,7 @@ The [Discord bot](docs/discord-bot.md) makes the transcript for you. Without it,
 | `site/` | Home page (`index.html`), styles and small page scripts |
 | `site/room/` | Fight Room |
 | `site/automation/` | What the Discord bot does, and how to set it up |
+| `site/live/` | Live transcript: every voice and line while the bot records and writes |
 | `bot/` | Discord bot: records with consent, transcribes, opens Fight Room |
 | `site/lab.html` | An older review demo with three made-up examples |
 | `site/data.js` | Three explicitly fictional review scenarios; pure export/alignment functions |

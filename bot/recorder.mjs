@@ -3,6 +3,7 @@ import { OggOpus, RATE, SILENCE, samplesIn } from './ogg.mjs';
 
 const GAP = 0.2; // Later than this and the player really had stopped talking. Less is network jitter.
 const WORTH_RETRYING = 250;
+const SAME_TALKING = 0.6; // A shorter gap is drawn as one piece of talking on the Live page.
 
 export class Track {
   constructor(path, clock) {
@@ -10,6 +11,7 @@ export class Track {
     this.ogg = new OggOpus(path);
     this.packets = 0;
     this.lost = 0;
+    this.voice = []; // [from, to] in seconds, for showing who has been heard.
   }
   push(packet) {
     if (packet.equals(SILENCE)) return;
@@ -21,6 +23,8 @@ export class Track {
     if (starts - this.ogg.samples > GAP * RATE) this.ogg.silenceUntil(starts);
     this.ogg.write(packet);
     this.packets++;
+    const second = samples => Math.round(100 * samples / RATE) / 100, from = second(this.ogg.samples - length), last = this.voice.at(-1);
+    if (!last || from - last[1] > SAME_TALKING) this.voice.push([from, second(this.ogg.samples)]); else last[1] = second(this.ogg.samples);
   }
   close() { this.ogg.close(); }
 }

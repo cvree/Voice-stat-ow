@@ -67,7 +67,7 @@ async function finish() {
   const open = el('a', 'go'); open.href = '../room/'; open.append(el('span', '', 'Watch the fight'));
   send.replaceChildren(open, button('plain', 'Again', 'again'));
   open.focus({ preventScroll: true });
-  say('The transcript is ready. Fight Room opens by itself on the PC running the bot.');
+  say('The transcript is ready. Open it in Fight Room.');
 }
 
 chat.addEventListener('click', e => {

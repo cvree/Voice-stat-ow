@@ -33,6 +33,8 @@ export class Recording {
     this.store.dropTrack(this.session, userId);
   }
   answered(userId) { return this.said.has(userId); }
+  // What has been heard so far, for the Live page.
+  heard() { return this.session.tracks.map(t => ({ name: t.name, track: this.live.get(t.userId).track })); }
   names() { return this.session.tracks.map(t => t.name); }
   finish() {
     if (this.session.state !== 'recording') return this.session;
