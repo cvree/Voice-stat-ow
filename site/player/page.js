@@ -1,9 +1,9 @@
 // The player's own page. It reads what is kept on this device and draws it. Nothing here talks to another computer.
 import { $, bigTitle, cut, drawEyes, drawMore, drawReady, el, fold, img, kicker, plate, talk } from './cards.js';
-import { MAX_BYTES, merge, readFile, writeFile } from './data.js';
+import { MAX_BYTES, merge, readFile, readKept, TOO_BIG, writeFile } from './data.js';
 import { adult, access, allow, digits, isAdult, ITEMS, localDay, makeUpdate, none, readCode, takeBack, whoSees } from './share.js';
 import * as store from './store.js';
-import { build, chances, verdictOf } from './view.js';
+import { build, chances, missing, verdictOf } from './view.js';
 
 const day = iso => new Date(iso).toLocaleDateString('en', { day: 'numeric', month: 'short' });
 const clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
@@ -36,14 +36,15 @@ function evidence({ title, rule, list, id, better = 'more' }) {
   opener = document.activeElement;
   $('sheet').showModal(); $('sheet-title').focus();
 }
-function said(words, className) {
-  const own = !words.by || words.by === now().player;
-  return el('p', `bubble ${className || ''}`, el('small', '', own ? 'You' : words.by), el('q', '', words.text));
+// me is the name this player had on that map. Files from before the bot wrote it down only have the name on the file.
+function said(words, me, className) {
+  const own = Boolean(words.by) && words.by === (me || now().player);
+  return el('p', `bubble ${className || ''}`, el('small', '', own ? 'You' : words.by || 'Someone'), el('q', '', words.text));
 }
 function row(c, id, [yes, no]) {
   return el('li', c.hit ? 'hit' : 'miss',
     el('b', 'slab', el('span', '', c.fight === null ? 'Any' : `Fight ${c.fight}`, c.t !== null && el('small', '', clock(c.t)))),
-    el('div', 'words', el('em', '', c.hit ? yes : no), c.to?.text && said(c.to), c.text ? said(c, c.to?.text && 'reply') : !c.note && el('p', 'rest', 'No line here.'), c.note && el('p', 'note', c.note)));
+    el('div', 'words', el('em', '', c.hit ? yes : no), c.to?.text && said(c.to, c.me), c.text ? said(c, c.me, c.to?.text && 'reply') : !c.note && el('p', 'rest', 'No line here.'), c.note && el('p', 'note', c.note)));
 }
 $('shut').addEventListener('click', () => $('sheet').close());
 $('sheet').addEventListener('click', e => { if (e.target === $('sheet')) $('sheet').close(); });
@@ -70,7 +71,7 @@ function drawStage() {
   }
   h1.append(...bigTitle(o.title)); h1.classList.toggle('long', o.title.length > 20);
   const { p } = o, start = p.phase === 'start', c = start ? p.before : p.now, list = start ? o.maps.before : o.maps.now;
-  const left = p.need === 1 ? 'A few more maps' : `${p.need} more chances`;
+  const left = missing(p);
   const next = start ? `${left} until your starting number is set` : p.state === 'counting' ? `${left} until there is an answer` : verdictOf(o).title;
   $('stage-front').replaceChildren(kicker('Your objective'), h1,
     c.n ? counted(c, o.title, () => evidence({ title: o.title, rule: o.does, list: chances(list, o.id), id: o.id, better: o.better })) : el('p', 'none-yet', 'No chances yet'),
@@ -131,19 +132,27 @@ async function take(file) {
   if (!file) return;
   tell(''); $('ask').hidden = true;
   $('data').scrollIntoView({ block: 'nearest' });
-  if (file.size > MAX_BYTES) return tell('That file is too big to be a player file.');
+  if (file.size > MAX_BYTES) return tell(TOO_BIG);
   let read;
   try { read = readFile(await file.text()); } catch { read = { error: 'That file could not be read. Try again.' }; }
   if (read.error) return tell(read.error);
-  const other = mine.player && read.player && read.player !== mine.player && mine.maps.length && read.maps.length;
+  const other = mine.player && read.player && read.player !== mine.player && (mine.maps.length || mine.ready.length || mine.beats.length || mine.eyes.length || coach);
   if (!other) return add(read);
-  ask(`This file is from ${read.player}. The maps here are from ${mine.player}.`, [[`Show ${read.player} instead`, async () => { if (saves) await store.clear('comms').catch(() => { saves = false; }); mine.maps = []; add(read); }], ['Same person, add them', () => add(read)], ['Leave it', () => tell('Nothing changed.')]]);
+  const more = [mine.maps.length && 'maps', mine.ready.length && 'sleep', (mine.ready.length || mine.beats.length) && 'heart', mine.eyes.length && 'eye data'].filter(Boolean).join(', ') || 'data';
+  ask(`This file is from ${read.player}. What is here is from ${mine.player}. Showing ${read.player} deletes ${mine.player}'s ${more} from this device${coach ? ` and stops sharing with ${coach.name}` : ''}. Save a copy first if you want it.`, [['Leave it', () => tell('Nothing changed.')], ['Same person, add them', () => add(read)], [`Show ${read.player} instead`, async () => {
+    const { left, google } = saves ? await forget() : { left: false };
+    // Half of one person and half of another must never sit here together.
+    if (left) return tell(`Not everything from ${mine.player} could be deleted, so ${read.player} was not added.`);
+    if (!saves) mine = { ...EMPTY };
+    await add(read); if (google) tell(`${$('said').textContent} ${GOOGLE}`);
+  }, 'plain danger']]);
 }
 async function add(read) {
   example = null; shown = null;
   const m = merge(mine.maps, read.maps), byId = (old, fresh) => [...new Map([...old, ...fresh].map(x => [x.id, x])).values()];
   mine = { ...mine, player: read.player || mine.player, maps: m.maps, ready: byId(mine.ready, read.own.ready), beats: byId(mine.beats, read.own.beats), eyes: byId(mine.eyes, read.own.eyes) };
-  await keep('comms', read.maps);
+  // As merged, not as read: lines that were kept from before stay kept.
+  const fresh = new Set(read.maps.map(x => x.id)); await keep('comms', m.maps.filter(x => fresh.has(x.id)));
   for (const kind of ['ready', 'beats', 'eyes']) await keep(kind, read.own[kind]);
   await keep('settings', [{ id: 'player', name: mine.player }]);
   draw();
@@ -157,23 +166,41 @@ addEventListener('drop', e => { e.preventDefault(); $('drop').classList.remove('
 
 $('save').addEventListener('click', () => {
   const a = el('a'), { player, maps, ready, beats, eyes } = mine;
-  a.href = URL.createObjectURL(new Blob([writeFile({ player, maps, own: { ready, beats, eyes } })], { type: 'application/json' })); a.download = 'voice-stat-my-data.json'; a.click();
+  let file;
+  try { file = new Blob([writeFile({ player, maps, own: { ready, beats, eyes } })], { type: 'application/json' }); } catch { return tell('There is too much here for one file. Nothing was saved.'); }
+  a.href = URL.createObjectURL(file); a.download = 'voice-stat-my-data.json'; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  tell(ready.length || beats.length || eyes.length ? 'Saved. This file also holds your sleep, heart and eye data, so keep it to yourself. Films and your coach are not in it.' : 'Saved.');
+  const big = file.size > MAX_BYTES ? ' It is over 200 MB, so this page cannot open it again. Keep what is here too.' : file.size > 30e6 ? ` It is ${Math.round(file.size / 1e6)} MB, so opening it again takes a while.` : '';
+  tell(`${ready.length || beats.length || eyes.length ? 'Saved. This file also holds your sleep, heart and eye data, so keep it to yourself. Films and your coach are not in it.' : 'Saved.'}${big}`);
 });
-$('wipe').addEventListener('click', () => ask('Delete every map, night, heart rate and eye recording on this device, and stop sharing? This cannot be undone.', [['Keep it', () => $('wipe').focus()], ['Yes, delete it all', wipe, 'plain danger']]));
-async function wipe() {
+const KEY = 'coach-key';
+$('wipe').addEventListener('click', async () => {
+  const key = await store.get('settings', KEY).catch(() => null);
+  ask(`Delete every map, night, heart rate and eye recording on this device, and stop sharing? This cannot be undone.${key ? ' Your own coach code opens updates from your players. It stays, unless you pick that too.' : ''}`,
+    [['Keep it', () => $('wipe').focus()], ['Yes, delete it all', () => wipe(), 'plain danger'], ...key ? [['Delete that and my coach code', () => wipe(true), 'plain danger']] : []]);
+});
+/** Everything about this player goes. A coach code in the same browser belongs to their work with others, so it only goes when asked for. */
+async function forget(key = false) {
   let left = false, google = false;
   // Google keeps its permission until it is told, and that has to happen while the sign-in still exists.
   try {
     const { SOURCE, revoke, signedIn } = await import('../ready/fitbit.js'), used = mine.ready.some(r => (r.from ? Object.values(r.from) : [r.source]).includes(SOURCE));
     if ((used || signedIn()) && !await revoke()) google = true;
   } catch { google = true; }
-  try { await store.clearAll(); } catch { left = true; }
+  try {
+    for (const kind of store.KINDS) if (kind !== 'settings') await store.clear(kind);
+    for (const { id } of await store.all('settings')) if (key || id !== KEY) await store.remove('settings', id);
+  } catch { left = true; }
   // Eye recordings wait in a folder of their own.
   try { const { vault } = await import('../eyes/vault.js'); for (const { id } of await vault.list()) await vault.drop(id); } catch { left = true; }
+  if (!left) { mine = { ...EMPTY }; coach = null; form = null; shown = null; $('share-ask').hidden = true; hint(''); }
+  return { left, google };
+}
+const GOOGLE = 'Google may still list the permission. You can take it back in your Google account.';
+async function wipe(key = false) {
+  const { left, google } = await forget(key);
   if (left) return tell('Not everything could be deleted. Clear this site\'s data in your browser settings.');
-  mine = { ...EMPTY }; coach = null; form = null; shown = null; draw(); tell(google ? 'Deleted from this device. Google may still list the permission. You can take it back in your Google account.' : 'Deleted. Nothing is left here.'); $('data').scrollIntoView();
+  draw(); tell(google ? `Deleted from this device. ${GOOGLE}` : 'Deleted. Nothing is left here.'); $('data').scrollIntoView();
 }
 
 /* ---------- One coach ---------- */
@@ -285,6 +312,4 @@ async function start() {
   if (location.hash === '#example') await openExample(); else draw();
   document.body.classList.add('loaded'); fromLink();
 }
-// What was kept by an older page goes through the same check as a new file.
-const readKept = comms => comms.length ? readFile(writeFile({ player: '', maps: comms })).maps || [] : [];
 start();

@@ -6,7 +6,8 @@ import { SOURCE as APPLE, readApple } from './apple.js';
 import { SOURCE as TABLE, TEMPLATE, readCsv } from './csv.js';
 import { demo } from './demo.js';
 import { SOURCE as FITBIT, loadGoogle, readFitbit, revoke, signIn, signedIn } from './fitbit.js';
-import { addDays, beatsByDay, beatsWithout, localDay, mergeBeats, mergeReady, withoutSource } from './nights.js';
+import { keeper } from './keep.js';
+import { addDays, beatsByDay, localDay } from './nights.js';
 import { connectStrap } from './strap.js';
 import { hm, mapTimes, summary } from './summary.js';
 
@@ -22,7 +23,7 @@ const big = (n, of) => el('p', 'big', String(n), el('small', '', of));
 const STRAP = 'Heart rate strap';
 
 showWho($('who'), 'ready');
-let pretend = null, settings = { id: 'ready' }, strap = null, job = null, heart = null;
+let pretend = null, settings = { id: 'ready' }, strap = null, job = null, working = null, heart = null;
 
 /* ---------- One question at a time ---------- */
 function ask(heading, text, keys) {
@@ -40,23 +41,18 @@ function adult(next) {
 }
 
 /* ---------- Keeping it ---------- */
-async function keep({ source, ready, beats }) {
-  const old = new Map((await all('ready')).map(r => [r.id, r])), had = new Map((await all('beats')).map(r => [r.id, r]));
-  for (const r of ready) await put('ready', mergeReady(old.get(r.id), r));
-  for (const [day, points] of beats) await put('beats', mergeBeats(had.get(day), day, source, points));
-  return { nights: ready.filter(r => r.sleep).length, days: ready.length, beats: beats.size };
-}
-async function forget(source) {
-  for (const r of await all('ready')) { const left = withoutSource(r, source); if (left?.source !== r.source || !left) await (left ? put('ready', left) : remove('ready', r.id)); }
-  for (const r of await all('beats')) { const left = beatsWithout(r, source); if (left?.source !== r.source || !left) await (left ? put('beats', left) : remove('beats', r.id)); }
-}
+const kept = keeper({ all, clear, get, put, remove });
+/** Stops an import and waits until it has put everything back. */
+async function halt() { job?.abort(new Error('stopped')); await working; }
+const usesFitbit = r => (r.from ? Object.values(r.from) : r.source.split(' + ')).includes(FITBIT);
+const hasFitbit = async () => [...await all('ready'), ...await all('beats')].some(usesFitbit);
 /** Runs one import at a time with a bar and a way to stop it. */
-async function bring(work) {
-  if (job) return;
+function bring(work) { return job ? undefined : working = importing(work); }
+async function importing(work) {
   job = new AbortController(); $('reading').hidden = false; $('bar').value = 0; say('');
   try {
     const got = await work({ signal: job.signal, onProgress: p => { $('bar').value = p; } });
-    const n = await keep(got);
+    const n = await kept.add(got, job.signal);
     const missing = got.missing?.length ? ` Google was not allowed to share ${got.missing.join(' or ')}.` : '', skipped = got.skipped ? ` ${got.skipped} ${got.skipped === 1 ? 'line' : 'lines'} could not be read.` : '';
     await stopPretending(); await draw();
     say(n.days || n.beats ? `${n.nights} ${n.nights === 1 ? 'night' : 'nights'} added.${missing}${skipped}` : `Nothing from the last 120 days was found.${missing}${skipped}`, !(n.days || n.beats));
@@ -152,7 +148,7 @@ async function draw() {
   const s = summary({ ...data, today }), some = s.state !== 'empty';
   $('view').hidden = $('sleep').hidden = !some; $('intro').hidden = some; $('pretend').hidden = !pretend; $('delete').parentElement.hidden = false;
   if (some) for (const part of [drawSleep, drawBed, drawUsual, drawHeart, drawHabit, drawLink]) part(s);
-  drawFitbit(!pretend && data.ready.some(r => (r.from ? Object.values(r.from) : [r.source]).includes(FITBIT)));
+  drawFitbit(!pretend && [...data.ready, ...data.beats].some(usesFitbit));
 }
 async function stopPretending() { pretend = null; $('pretend').hidden = true; }
 
@@ -169,13 +165,13 @@ function askFitbit() {
   const live = signedIn(); if (live) return readGoogle(live);
   // Asked for now, so that the window opens straight from the next press.
   let oauth = null; const ready = loadGoogle().then(o => { oauth = o; }).catch(e => { $('ask').close(); trouble(e); });
-  ask('What this page reads', ['Your sleep, resting heart rate and night HRV from the last 120 days, and your heart rate during your maps.', 'It goes from Google to this browser. Nobody else gets it, us included. It stays here until you delete it.'],
+  ask('What this page reads', ['Your sleep, resting heart rate and night HRV from the last 120 days, and your heart rate during your maps.', 'It goes from Google to this browser. Nobody else gets it unless you share it. It stays here until you delete it.'],
     [['Go to Google', async () => { try { if (!oauth) { await ready; if (!oauth) return; } await readGoogle(await signIn(oauth, GOOGLE_CLIENT_ID)); } catch (e) { trouble(e); } }, true], ['Not now']]);
 }
 const googleLink = () => { const a = el('a', '', 'Remove it on your Google account page.'); a.href = 'https://myaccount.google.com/connections'; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a; };
 async function disconnect() {
-  job?.abort(); const taken = await revoke();
-  await forget(FITBIT); await draw();
+  await halt(); const taken = await revoke();
+  await kept.forget(FITBIT); await draw();
   if (taken) say('Disconnected. Your Fitbit data is gone from this device.'); else say('Your Fitbit data is gone from this device. Google still lists the permission.', false, googleLink());
 }
 
@@ -184,8 +180,10 @@ function drawLive() {
   const box = $('live'), pic = svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }); pic.append(svg('path', { d: 'M12 21C5 15 2 11.6 2 7.8 2 4.8 4.300 2.700 7 2.700c2 0 3.800 1 5 2.900 1.200-1.900 3-2.900 5-2.900 2.700 0 5 2.100 5 5.100 0 3.800-3 7.200-10 13.200z' }));
   const n = el('b', '', '--'), note = el('p', '', 'Waiting for a beat.'); box.className = 'live'; box.replaceChildren(pic, n, note, plate('plain', 'Stop', () => strap?.stop().catch(trouble))); box.hidden = false;
   const beat = matchMedia('(prefers-reduced-motion: reduce)').matches ? null : pic.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)', offset: .16 }, { transform: 'scale(1)', offset: .42 }, { transform: 'scale(1)' }], { duration: 1000, iterations: Infinity }); beat?.pause();
+  let saved = 'Not saved yet.';
   heart = {
-    beat(b) { n.textContent = b.ok ? b.bpm : '--'; note.textContent = b.contact === false ? 'It is not touching your skin.' : 'Saved on this device.'; if (!b.ok) return beat?.pause(); const pace = b.rr.length ? b.rr.reduce((x, y) => x + y) / b.rr.length : 60e3 / b.bpm; if (beat) { beat.updatePlaybackRate(1000 / Math.min(2400, Math.max(270, pace))); if (beat.playState !== 'running') beat.play(); } },
+    saved(e) { saved = !e ? 'Saved on this device.' : e.name === 'QuotaExceededError' ? 'Not saved. This browser is out of space.' : 'Not saved. Trying again.'; note.textContent = saved; box.classList.toggle('unsaved', !!e); },
+    beat(b) { n.textContent = b.ok ? b.bpm : '--'; note.textContent = b.contact === false ? 'It is not touching your skin.' : saved; if (!b.ok) return beat?.pause(); const pace = b.rr.length ? b.rr.reduce((x, y) => x + y) / b.rr.length : 60e3 / b.bpm; if (beat) { beat.updatePlaybackRate(1000 / Math.min(2400, Math.max(270, pace))); if (beat.playState !== 'running') beat.play(); } },
     state(s) { box.classList.toggle('lost', s === 'lost'); if (s === 'lost') { n.textContent = '--'; note.textContent = 'Lost it. Trying again.'; beat?.pause(); } if (s === 'on') note.textContent = 'Connected.'; if (s === 'off') { box.hidden = true; beat?.cancel(); strap = null; $('strap').disabled = false; } }
   };
 }
@@ -193,8 +191,9 @@ async function findStrap() {
   if (strap) return;
   $('strap').disabled = true;
   try {
-    const save = async points => { for (const [day, mine] of beatsByDay(points, undefined, 1)) await put('beats', mergeBeats(await get('beats', day), day, STRAP, mine)); };
-    await connectStrap({ save, onBeat: b => heart?.beat(b), onState: s => { if (s === 'on' && !heart) drawLive(); heart?.state(s); if (s === 'off') { heart = null; draw().catch(trouble); say('The strap is off.'); } } }).then(s => { strap = s; });
+    const save = points => kept.add({ source: STRAP, ready: [], beats: beatsByDay(points, undefined, 1) });
+    let failed = null;
+    await connectStrap({ save, onBeat: b => heart?.beat(b), onSave: e => { failed = e; heart?.saved(e); }, onState: s => { if (s === 'on' && !heart) drawLive(); heart?.state(s); if (s === 'off') { heart = null; draw().catch(trouble); say(failed ? 'The strap is off. The last part was not saved.' : 'The strap is off.', !!failed); } } }).then(s => { strap = s; });
     await stopPretending(); await draw();
   } catch (e) { $('strap').disabled = false; $('live').hidden = true; heart = null; if (e.name !== 'NotFoundError') say(e.name === 'NotAllowedError' || e.name === 'SecurityError' ? 'Bluetooth is not allowed here. Check the browser settings.' : 'The strap did not connect. Wear it, wake it up and try again.', true); }
 }
@@ -212,9 +211,9 @@ if (navigator.bluetooth) $('strap').addEventListener('click', () => adult(findSt
 else { $('strap').hidden = true; $('strap-note').textContent = 'This browser cannot do Bluetooth. Chrome or Edge on a computer or an Android phone can.'; }
 $('delete').addEventListener('click', () => ask('Delete it all?', ['Every night and every heartbeat on this device. It cannot be undone.'], [['Delete', async () => {
   try {
-    job?.abort(); await strap?.stop();
-    const google = (await all('ready')).some(r => (r.from ? Object.values(r.from) : [r.source]).includes(FITBIT)), taken = google || signedIn() ? await revoke() : true;
-    await clear('ready'); await clear('beats'); await remove('settings', 'ready'); settings = { id: 'ready' }; await stopPretending(); await draw();
+    await halt(); await strap?.stop();
+    const google = await hasFitbit(), taken = google || signedIn() ? await revoke() : true;
+    await kept.wipe(); settings = { id: 'ready' }; await stopPretending(); await draw();
     if (taken) say('Gone. Nothing about your sleep or heart is left here.'); else say('Gone from this device. Google still lists the permission.', false, googleLink());
   } catch (e) { trouble(e); }
 }, true], ['Keep it']]));

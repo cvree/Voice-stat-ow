@@ -13,19 +13,26 @@ export function parseBeat(view) {
 
 /**
  * onBeat({bpm, contact, rr, t}), onState('on'|'lost'|'off'), save(points): called about every 20 seconds.
+ * onSave(null) after a save that worked, onSave(error) after one that did not. Beats that were not saved are tried again.
  * Saving hangs on the beats themselves and not on a timer, because browsers slow timers down in a hidden tab.
  */
-export async function connectStrap({ bluetooth = navigator.bluetooth, onBeat, onState, save, now = Date.now, wait = ms => new Promise(r => setTimeout(r, ms)), every = 20e3 }) {
+export async function connectStrap({ bluetooth = navigator.bluetooth, onBeat, onState, onSave = () => {}, save, now = Date.now, wait = ms => new Promise(r => setTimeout(r, ms)), every = 20e3 }) {
   const device = await bluetooth.requestDevice({ filters: [{ services: ['heart_rate'] }] });
-  let points = [], flushed = now(), stopped = false, busy = false;
-  const flush = async () => { if (!points.length) return; const mine = points; points = []; flushed = now(); try { await save(mine); } catch (e) { points = [...mine, ...points]; throw e; } };
+  let points = [], flushed = now(), stopped = false, saving = Promise.resolve();
+  // One save at a time. Waiting for it means everything heard so far is either stored or reported.
+  const flush = () => saving = saving.then(async () => {
+    flushed = now(); if (!points.length) return;
+    const mine = points; points = [];
+    try { await save(mine); } catch (e) { points = [...mine, ...points]; onSave(e); return; }
+    onSave(null);
+  });
   const heard = e => {
     const b = parseBeat(e.target.value), t = now();
     if (!b || stopped) return;
     const ok = b.contact !== false && b.bpm >= 25 && b.bpm <= 250;
     if (ok && Math.round(t / 1000) !== points.at(-1)?.[0]) points.push([Math.round(t / 1000), b.bpm]);
     onBeat({ ...b, ok, t });
-    if (t - flushed >= every && !busy) { busy = true; flush().catch(() => {}).finally(() => { busy = false; }); }
+    if (t - flushed >= every) { flushed = t; flush(); }
   };
   let line = null;
   const listen = async () => {
@@ -38,11 +45,11 @@ export async function connectStrap({ bluetooth = navigator.bluetooth, onBeat, on
   };
   const lost = async () => {
     if (stopped) return;
-    onState('lost'); await flush().catch(() => {});
+    onState('lost'); await flush();
     for (let i = 0; i < 6 && !stopped; i++) { await wait(Math.min(30, 2 ** i) * 1000); if (stopped) return; try { return await listen(); } catch { /* out of range: try again */ } }
-    if (!stopped) { stopped = true; onState('off'); }
+    if (!stopped) { stopped = true; await flush(); onState('off'); }
   };
   device.addEventListener('gattserverdisconnected', lost);
   try { await listen(); } catch (e) { stopped = true; device.gatt.disconnect(); throw e; }
-  return { name: device.name || 'Heart rate strap', flush, async stop() { stopped = true; device.removeEventListener('gattserverdisconnected', lost); line?.removeEventListener('characteristicvaluechanged', heard); if (device.gatt.connected) device.gatt.disconnect(); onState('off'); await flush(); } };
+  return { name: device.name || 'Heart rate strap', flush, async stop() { stopped = true; device.removeEventListener('gattserverdisconnected', lost); line?.removeEventListener('characteristicvaluechanged', heard); if (device.gatt.connected) device.gatt.disconnect(); await flush(); onState('off'); } };
 }

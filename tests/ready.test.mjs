@@ -6,6 +6,8 @@ import { readCsv, rows, TEMPLATE } from '../site/ready/csv.js';
 import { demo } from '../site/ready/demo.js';
 import { pages, readFitbit, revoke, SCOPES, shape, signedIn, signIn } from '../site/ready/fitbit.js';
 import { addDays, beatsByDay, beatsWithout, civil, mergeBeats, mergeReady, nights, offsetIn, record, withoutSource } from '../site/ready/nights.js';
+import { keeper } from '../site/ready/keep.js';
+import { readFile, writeFile } from '../site/player/data.js';
 import { connectStrap, parseBeat } from '../site/ready/strap.js';
 import { habitNights, mapTimes, middleTime, range, sleepComms, summary } from '../site/ready/summary.js';
 
@@ -185,7 +187,7 @@ test('strap: saves without a timer, skips bad contact, comes back after a drop, 
   device.gatt = { connected: true, connect: async () => { if (states.includes('lost') && fails-- > 0) throw new Error('out of range'); return { getPrimaryService: async () => ({ getCharacteristic: async () => line }) }; }, disconnect() { this.connected = false; } };
   const beat = (...b) => { line.value = bytes(...b); line.dispatchEvent(new Event('characteristicvaluechanged')); t += 1000; }, tick = () => new Promise(r => setTimeout(r, 5));
   const s = await connectStrap({ bluetooth: { requestDevice: async o => { assert.deepEqual(o, { filters: [{ services: ['heart_rate'] }] }); return device; } }, onBeat() {}, onState: x => states.push(x), save: async p => saved.push(...p), now: () => t, wait: async () => {} });
-  for (let i = 0; i < 25; i++) beat(0, 70 + i); await tick(); assert.equal(saved.length, 21);
+  for (let i = 0; i < 25; i++) beat(0, 70 + i); await tick(); assert.equal(saved.length, 25);
   beat(0b100, 99); beat(0, 0); device.dispatchEvent(new Event('gattserverdisconnected')); await tick();
   assert.deepEqual(states, ['on', 'lost', 'on']); assert.equal(saved.length, 25);
   beat(0, 120); await s.stop(); assert.equal(saved.length, 26); assert.equal(saved.at(-1)[1], 120); assert.equal(states.at(-1), 'off');
@@ -242,4 +244,37 @@ test('the made-up player fills every part of the page', () => {
   for (const day of ['2026-12-29', '2027-03-29', '2028-02-29']) { const s = summary({ ...demo(day), today: day }); assert.ok(s.sleep.known === 7 && s.bedtime.n === 7 && s.resting.low && s.hrv.low && s.heart.n >= 4 && s.habit.n && s.link.state === 'known', day); }
   assert.ok(demo(today).ready.every(r => r.source === 'Made up'));
   assert.ok(collector().result().ready.length === 0);
+});
+
+function fakeStore() {
+  const kinds = { ready: new Map(), beats: new Map(), settings: new Map() }, later = f => new Promise((ok, no) => setImmediate(() => { try { ok(f()); } catch (e) { no(e); } }));
+  return { kinds, puts: 0, full: Infinity, all: k => later(() => [...kinds[k].values()]), get: (k, id) => later(() => kinds[k].get(id)), clear: k => later(() => kinds[k].clear()), remove: (k, id) => later(() => kinds[k].delete(id)), put(k, r) { return later(() => { if (++this.puts > this.full) { this.full = Infinity; throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); } kinds[k].set(r.id, r); }); } };
+}
+const keep = s => keeper({ all: s.all, clear: s.clear, get: s.get, remove: s.remove, put: (...a) => s.put(...a) });
+const many = source => ({ source, ready: days(60, () => ({ resting: 55 })).map(r => record(r.id, source, { resting: 55 })), beats: new Map([[today, [[60, 90]]]]) });
+test('keeping: Delete or Disconnect in the middle of an import leaves nothing of it', async () => {
+  for (const after of ['wipe', 'forget']) {
+    const s = fakeStore(), k = keep(s); await k.add({ source: 'Apple Health', ready: [record(today, 'Apple Health', { resting: 61 })], beats: new Map() });
+    const stop = new AbortController(), going = k.add(many('Fitbit'), stop.signal); while (s.puts < 20) await new Promise(setImmediate);
+    stop.abort(new Error('stopped')); const done = k[after]('Fitbit'); await assert.rejects(going, /stopped/); await done;
+    assert.deepEqual([...s.kinds.ready.values()].map(r => r.resting), after === 'wipe' ? [] : [61], after); assert.equal(s.kinds.beats.size, 0);
+  }
+  // Even an import nobody stopped is finished before the wipe, not after it.
+  const s = fakeStore(), k = keep(s), going = k.add(many('Fitbit')); await k.wipe(); await going; assert.equal(s.kinds.ready.size + s.kinds.beats.size, 0);
+  const full = fakeStore(); full.full = 10; await assert.rejects(keep(full).add(many('Fitbit')), { name: 'QuotaExceededError' }); assert.equal(full.kinds.ready.size, 0, 'all or nothing');
+});
+test('keeping: one source can still be taken out after the data went through a file', async () => {
+  const r = mergeBeats(mergeBeats(undefined, today, 'Fitbit', [[1000, 80]]), today, 'Heart rate strap', [[5000, 120]]), n = mergeReady(record(today, 'Fitbit', { resting: 55 }), record(today, 'Apple Health', { hrv: 40 }));
+  const own = readFile(writeFile({ player: 'x', maps: [], own: { beats: [r], ready: [n] } })).own; assert.deepEqual(own.beats[0], r);
+  const s = fakeStore(); s.kinds.beats.set(today, own.beats[0]); s.kinds.ready.set(today, own.ready[0]); await keep(s).forget('Fitbit');
+  assert.deepEqual(s.kinds.beats.get(today).points, [[5000, 120]]); assert.deepEqual([s.kinds.ready.get(today).resting, s.kinds.ready.get(today).hrv], [null, 40]);
+  assert.equal(beatsWithout({ id: today, source: 'Heart rate strap + Fitbit', points: r.points }, 'Fitbit'), null, 'an older file does not say whose beats they are');
+});
+test('strap: a save that failed is reported, tried again, and called saved only then', async () => {
+  let t = 0, broken = true; const line = new EventTarget(), device = new EventTarget(), told = [], stored = [], tick = () => new Promise(setImmediate);
+  line.startNotifications = async () => {}; device.gatt = { connected: false, connect: async () => ({ getPrimaryService: async () => ({ getCharacteristic: async () => line }) }), disconnect() {} };
+  const s = await connectStrap({ bluetooth: { requestDevice: async () => device }, onBeat() {}, onState: x => told.push(x), onSave: e => told.push(e ? e.name : 'saved'), save: async p => { if (broken) throw Object.assign(new Error('x'), { name: 'QuotaExceededError' }); stored.push(...p); }, now: () => t });
+  const run = async n => { for (let i = 0; i < n; i++) { t += 1000; line.value = bytes(0, 90); line.dispatchEvent(new Event('characteristicvaluechanged')); await tick(); } };
+  await run(19); assert.deepEqual(told, ['on']); await run(6); assert.deepEqual(told, ['on', 'QuotaExceededError']);
+  broken = false; await run(20); assert.deepEqual(told.slice(2), ['saved']); assert.equal(stored.length, 40); await s.stop(); assert.deepEqual(told.slice(3), ['saved', 'off']); assert.equal(stored.length, 45);
 });

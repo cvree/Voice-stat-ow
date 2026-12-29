@@ -9,22 +9,13 @@ const sum = list => list.reduce((t, c) => ({ hit: t.hit + c.hit, n: t.n + c.n })
 const countOf = (m, id) => m.counts[id] || { hit: 0, n: 0 };
 export const inOrder = maps => [...maps].sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : a.id < b.id ? -1 : 1);
 
-/** Which maps are inside each of progress()'s counts. One map at a time gets a trace too small to change any answer, and the count it turns up in has that map. */
-export function parts(maps, id) {
-  const TRACE = 1e-9, real = progress(maps, id), out = { before: [], now: [], stick: [] };
-  for (const m of maps) {
-    const c = countOf(m, id);
-    if (!c.n) continue;
-    const marked = progress(maps.map(x => x === m ? { ...m, counts: { ...m.counts, [id]: { n: c.n, hit: c.hit + TRACE } } } : x), id);
-    for (const k of Object.keys(out)) if (marked[k] && real[k] && Math.abs(marked[k].hit - real[k].hit - TRACE) < TRACE / 2) out[k].push(m);
-  }
-  return out;
-}
+/** The maps behind each of progress()'s counts. */
+export const parts = (maps, p) => Object.fromEntries(Object.entries(p.maps).map(([k, ids]) => { const has = new Set(ids); return [k, maps.filter(m => has.has(m.id))]; }));
 
 /** Every chance behind a number, oldest first. A chance the file kept no words for is still a chance. */
 export function chances(maps, id) {
   return maps.flatMap(m => {
-    const c = countOf(m, id), at = { map: m.map, day: m.at, id: m.id }, lines = [];
+    const c = countOf(m, id), at = { map: m.map, day: m.at, id: m.id, me: m.me || null }, lines = [];
     let hits = c.hit, misses = c.n - c.hit;
     for (const l of m.lines[id] || []) if (l.hit ? hits-- > 0 : misses-- > 0) lines.push({ ...l, ...at });
     const blank = (hit, n) => Array.from({ length: Math.max(0, n) }, () => ({ hit, fight: null, t: null, text: '', by: '', ...at }));
@@ -33,11 +24,11 @@ export function chances(maps, id) {
 }
 
 function objective(maps, id, job, current) {
-  const p = progress(maps, id), inside = parts(maps, id), worked = maps.filter(m => m.job?.id === id);
+  const p = progress(maps, id), worked = maps.filter(m => m.job?.id === id);
   const kept = p.stick?.state;
   return {
     id, current, ...ALL[id], job: job.title, say: job.say, p,
-    maps: { before: inside.before, now: inside.now, stick: inside.stick }, played: worked.length, hero: mostPlayed(worked),
+    maps: parts(maps, p), played: worked.length, hero: mostPlayed(worked),
     // What the season says about it in one word.
     mark: p.phase === 'start' ? 'start' : p.state !== 'improved' ? p.state : kept === 'held' ? 'stuck' : kept === 'lost' ? 'slipped' : 'improved'
   };
@@ -76,21 +67,30 @@ export function build(records) {
   };
 }
 
+const many = (n, one) => `${n} more ${one}${n === 1 ? '' : 's'}`;
+/** What is still missing until the next answer. One long evening can bring all the chances and still be one opponent. */
+export function missing(p) {
+  const nights = p.needEvenings ? many(p.needEvenings, 'evening') : '';
+  // need stays 1 while only evenings are missing.
+  return nights && p.need <= 1 ? nights : `${many(p.need, 'chance')}${nights ? ` over ${nights}` : ''}`;
+}
+// What held a clear difference back.
+const WHY = { heroes: 'You play other heroes now, so it is not a fair comparison yet.', fewer: 'The share changed, but you do it about as often per fight as before.' };
 const inTen = c => Math.round(10 * c.hit / c.n);
 /** What the proof says, in the words on the page. */
 export function verdictOf(o) {
-  const { p } = o, more = n => `${n} more ${n === 1 ? 'chance' : 'chances'}`;
-  if (p.phase === 'start') return { plate: 'Counting', title: 'Your starting number', text: `${p.before.n >= NEED ? 'A few more maps' : `About ${more(p.need)}`} and it is set. Then it is you against you.` };
+  const { p } = o;
+  if (p.phase === 'start') return { plate: 'Counting', title: 'Your starting number', text: `${missing(p)} and it is set. Then it is you against you.` };
   const was = inTen(p.before), is = p.now.n ? inTen(p.now) : null, change = is === was ? `About ${is} in 10, the same as before.` : `About ${is} in 10 now. It was ${was} in 10.`;
-  if (p.state === 'counting') return { plate: 'Counting', title: p.now.n ? 'Keep going' : 'Now try it', text: `${p.now.n >= NEED ? 'A few more maps' : `About ${more(p.need)}`} until there is an answer. A few good fights are not proof.` };
+  if (p.state === 'counting') return { plate: 'Counting', title: p.now.n ? 'Keep going' : 'Now try it', text: `${missing(p)} until there is an answer. A few good fights are not proof.` };
   if (p.state === 'improved') {
     const s = p.stick, next = !s ? 'Next check: does it stick while you work on something else?'
       : s.state === 'held' ? `It stuck. You worked on something else and still did it ${s.hit} times out of ${s.n}.`
       : s.state === 'lost' ? 'It slipped once you worked on something else. That is normal. Come back to it.'
       : s.state === 'unclear' ? 'Too close to say if it stuck.'
-      : s.n ? `Does it stick? ${s.hit} of ${s.n} since you moved on. ${s.need || p.need} more to know.` : 'Next check: does it stick while you work on something else?';
+      : s.n ? `Does it stick? ${s.hit} of ${s.n} since you moved on. ${missing(p)} to know.` : 'Next check: does it stick while you work on something else?';
     return { plate: 'Improved', title: s?.state === 'held' ? 'It stuck' : 'It is working', text: change, next };
   }
   if (p.state === 'worse') return { plate: 'Worse', title: 'This one went down', text: change, next: 'That can happen. Look at the misses, then try the words again.' };
-  return { plate: 'No clear change', title: 'Not there yet', text: change, next: p.need ? `Too close to call. Checked again after ${more(p.need)}.` : 'Too close to call after a long try. Something else may help you more.' };
+  return { plate: 'No clear change', title: 'Not there yet', text: change, next: WHY[p.why] || (p.need ? `Too close to call. Checked again after ${missing(p)}.` : 'Too close to call after a long try. Something else may help you more.') };
 }

@@ -1,6 +1,6 @@
 // The player's file: read it, check it, merge it, write it. Pure, so it runs in tests.
 // Everything in a file is untrusted. Only known fields of the right type get through, and the page draws text as text.
-export const FORMAT = 'voice-stat-player', VERSION = 1, MAX_BYTES = 30e6;
+export const FORMAT = 'voice-stat-player', VERSION = 1, MAX_BYTES = 200e6; // Years of maps, nights and heartbeats fit. More than this and a phone's browser gives up while reading.
 const MAX = { maps: 3000, lines: 400, setups: 100, own: 4000, points: 100000 };
 const DAY = /^\d{4}-\d{2}-\d{2}$/, KEY = /^[a-z][\w-]{0,39}$/i;
 
@@ -29,7 +29,7 @@ export function cleanMap(x) {
   if (!plain(x) || !id || !at) return null;
   const job = plain(x.job) && KEY.test(x.job.id) && !(x.job.id in Object.prototype) ? { id: x.job.id, title: text(x.job.title, 80), say: text(x.job.say, 160) } : null;
   return {
-    id, at, map: text(x.map, 60), hero: text(x.hero, 40), fights: number(x.fights, 0, 999) ?? 0, job, picked: x.picked === true,
+    id, at, map: text(x.map, 60), hero: text(x.hero, 40), fights: number(x.fights, 0, 999) ?? 0, job, picked: x.picked === true, ...(text(x.me, 60) && { me: text(x.me, 60) }),
     counts: pairs(x.counts, count),
     times: pairs(x.times, v => Array.isArray(v) ? v.map(s => number(s, 0, 3600)).filter(s => s !== null).slice(0, MAX.lines) : null),
     lines: pairs(x.lines, v => Array.isArray(v) ? v.map(line).filter(Boolean).slice(0, MAX.lines) : null),
@@ -46,7 +46,9 @@ export function cleanReady(x) {
   const minutes = number(x.sleep?.minutes, 1, 1440), from = plain(x.from) ? Object.fromEntries(['sleep', 'resting', 'hrv'].filter(k => typeof x.from[k] === 'string').map(k => [k, text(x.from[k], 60)])) : null;
   return { id: x.id, sleep: minutes ? { start: moment(x.sleep.start), end: moment(x.sleep.end), minutes } : null, resting: number(x.resting, 20, 250), hrv: number(x.hrv, 1, 1000), source: text(x.source, 60), ...(from && { from }) };
 }
-const cleanBeats = x => plain(x) && DAY.test(x.id) ? { id: x.id, source: text(x.source, 60), points: list(x.points).filter(p => Array.isArray(p) && number(p[0], 0, 1e13) !== null && number(p[1], 20, 260) !== null).slice(0, MAX.points).map(p => [p[0], p[1]]) } : null;
+const pulse = x => list(x).filter(p => Array.isArray(p) && number(p[0], 0, 1e13) !== null && number(p[1], 20, 260) !== null).slice(0, MAX.points).map(p => [p[0], p[1]]);
+// parts says which device each beat came from. Without it, disconnecting one device could not take its beats out.
+const cleanBeats = x => plain(x) && DAY.test(x.id) ? { id: x.id, source: text(x.source, 60), points: pulse(x.points), ...(plain(x.parts) && { parts: Object.fromEntries(Object.entries(x.parts).slice(0, 10).map(([s, p]) => [text(s, 60), pulse(p)])) }) } : null;
 // An eye record has a shape of its own, so it is copied as numbers, short text and nothing else.
 function copy(x, depth = 0) {
   if (typeof x === 'number') return Number.isFinite(x) ? x : null;
@@ -59,11 +61,14 @@ function copy(x, depth = 0) {
 export const cleanEyes = x => plain(x) && text(x.id, 160) && when(x.at) ? { ...copy(x), id: text(x.id, 160), at: when(x.at) } : null;
 const OWN = { ready: cleanReady, beats: cleanBeats, eyes: cleanEyes };
 
+export const TOO_BIG = 'That file is over 200 MB, too big to open here. Nothing was changed.';
+/** What is already on this device goes through the same check as a file, without a limit: nothing kept may ever go missing. */
+export const readKept = maps => maps.map(cleanMap).filter(Boolean);
 /** Reads a file's text. Gives { player, maps, own, skipped } or { error } in words for the player. */
 export function readFile(source) {
   const no = error => ({ error });
   if (typeof source !== 'string' || !source.trim()) return no('That file is empty.');
-  if (source.length > MAX_BYTES) return no('That file is too big to be a player file.');
+  if (source.length > MAX_BYTES) return no(TOO_BIG);
   let x;
   try { x = JSON.parse(source.replace(/^\uFEFF/, '')); } catch { return no('That is not a player file. Type /scrim me in Discord to get yours.'); }
   if (!plain(x) || x.format !== FORMAT) return no('That is not a player file. Type /scrim me in Discord to get yours.');
@@ -77,11 +82,14 @@ export function readFile(source) {
   return { player: text(x.player, 60), maps, own, skipped: x.maps.length - maps.length };
 }
 
+const sameCounts = (a, b) => { const ids = Object.keys(a); return ids.length === Object.keys(b).length && ids.every(k => a[k].n === b[k]?.n && a[k].hit === b[k]?.hit); };
+// The bot leaves out the lines of old maps when a file gets too big. The ones already here stay, as long as they still belong to the same counts.
+const fuller = (old, m) => old && !Object.keys(m.lines).length && Object.keys(old.lines).length && sameCounts(old.counts, m.counts) ? { ...m, lines: old.lines, ...(old.me && { me: old.me }) } : m;
 /** Same map, same id: the file opened last wins, so nothing is ever counted twice. */
 export function merge(old, fresh) {
   const byId = new Map(old.map(m => [m.id, m]));
   let added = 0;
-  for (const m of fresh) { if (!byId.has(m.id)) added++; byId.set(m.id, m); }
+  for (const m of fresh) { if (!byId.has(m.id)) added++; byId.set(m.id, fuller(byId.get(m.id), m)); }
   return { maps: [...byId.values()].sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : a.id < b.id ? -1 : 1), added, again: fresh.length - added };
 }
 

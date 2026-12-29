@@ -6,9 +6,9 @@ import { extname } from 'node:path';
 import { test } from 'node:test';
 import { MEASURES } from '../site/coach/measures.js';
 import { progress } from '../site/coach/proof.js';
-import { MAX_BYTES, merge, readFile, writeFile } from '../site/player/data.js';
+import { MAX_BYTES, merge, readFile, readKept, writeFile } from '../site/player/data.js';
 import { DAY, sampleEyes, sampleFile } from '../site/player/sample.js';
-import { build, chances, parts, verdictOf } from '../site/player/view.js';
+import { build, chances, missing, parts, verdictOf } from '../site/player/view.js';
 
 const text = x => JSON.stringify(x), sample = () => readFile(text(sampleFile()));
 const map = (i, more = {}) => ({ id: `m${i}`, at: new Date(Date.UTC(2026, 0, 1 + i)).toISOString(), map: 'Ilios', hero: 'Ana', fights: 10, job: null, picked: false, counts: {}, times: {}, lines: {}, setups: [], ...more });
@@ -16,7 +16,7 @@ const file = (maps, more = {}) => text({ format: 'voice-stat-player', version: 1
 
 test('a player file comes through whole', () => {
   const raw = sampleFile(), f = sample();
-  assert.equal(f.player, 'Finch'); assert.equal(f.maps.length, 14); assert.equal(f.skipped, 0);
+  assert.equal(f.player, 'Finch'); assert.equal(f.maps.length, 28); assert.equal(f.skipped, 0);
   f.maps.forEach((m, i) => { assert.deepEqual(m.counts, raw.maps[i].counts); assert.equal(m.picked, raw.maps[i].picked); for (const id of Object.keys(m.counts)) assert.ok(MEASURES[id], id); });
   assert.deepEqual(f.maps[0].lines.answer.map(l => l.to?.text), raw.maps[0].lines.answer.map(l => l.to?.text));
 });
@@ -26,7 +26,6 @@ test('junk is refused in plain words', () => {
   assert.match(readFile(file([], { version: 2 })).error, /newer bot/);
   for (const version of ['1', 0, 1.5, null]) assert.match(readFile(file([map(1)], { version })).error, /damaged/);
   assert.match(readFile(file('no')).error, /damaged/); assert.match(readFile(file([])).error, /no maps yet/); assert.match(readFile(file([1, {}, null])).error, /No map/);
-  assert.match(readFile('x'.repeat(MAX_BYTES + 1)).error, /too big/);
 });
 
 test('odd fields are dropped and nothing sneaks onto a prototype', () => {
@@ -72,7 +71,7 @@ test('the lines belong to the maps proof.js counted, over many random seasons', 
   for (let k = 0; k < 40; k++) {
     let job = null;
     const maps = Array.from({ length: 10 + roll(30) }, (_, i) => { const picked = roll(6) === 0; if (picked) job = { id: ['when', 'answer'][roll(2)], title: 't', say: 's' }; const n = roll(14); return map(i, { job, picked, counts: { when: { n, hit: roll(n + 1) } } }); });
-    const p = progress(maps, 'when'), inside = parts(maps, 'when');
+    const p = progress(maps, 'when'), inside = parts(maps, p);
     for (const part of ['before', 'now', 'stick']) { const c = inside[part].map(m => m.counts.when); assert.deepEqual([c.reduce((a, x) => a + x.n, 0), c.reduce((a, x) => a + x.hit, 0)], [p[part]?.n || 0, p[part]?.hit || 0], `${k} ${part}`); }
   }
 });
@@ -90,6 +89,35 @@ test('worse is said plainly', () => {
   assert.equal(said.plate, 'Worse'); assert.match(said.text, /About 2 in 10 now\. It was 9 in 10\./); assert.ok(!/bad|fail|poor/i.test(Object.values(said).join(' ')));
 });
 
+test('a trimmed file never takes away lines that are already here', () => {
+  const lines = { when: [{ hit: true, fight: 1, t: 5, text: 'When Rein swings.', by: 'finch_2' }] }, counts = { when: { n: 2, hit: 1 } }, full = map(1, { counts, lines, me: 'finch_2' });
+  const old = readKept([full]), lean = readKept([map(1, { counts, job: { id: 'when', title: 'New', say: '' } })]), m = merge(old, lean).maps[0];
+  assert.deepEqual([m.lines, m.me, m.job.title], [old[0].lines, 'finch_2', 'New']);
+  // Other counts are another reading of the map: old lines would not belong to them.
+  assert.deepEqual(merge(old, readKept([map(1, { counts: { when: { n: 3, hit: 1 } } })])).maps[0].lines, {});
+  assert.equal(merge(old, readKept([map(1, { counts, lines: { when: [] } })])).maps[0].lines.when.length, 0);
+});
+
+test('what is on the device has no limit, a file does and says so', () => {
+  const many = readKept(Array.from({ length: 3500 }, (_, i) => map(i, { counts: { when: { n: 1, hit: 1 } }, lines: { when: [{ hit: true, text: 'x'.repeat(300) }], if: Array(20).fill({ hit: false, text: 'y'.repeat(300) }) } })));
+  assert.equal(many.length, 3500); assert.ok(MAX_BYTES >= 2e8);
+  const copy = writeFile({ player: 'F', maps: many.slice(0, 3000), own: {} }); assert.ok(copy.length > 18e6); assert.equal(readFile(copy).maps.length, 3000);
+  assert.match(readFile('x'.repeat(MAX_BYTES + 1)).error, /over 200 MB.*Nothing was changed/);
+});
+
+test('missing evenings and the reason behind no answer are said in one line', () => {
+  assert.deepEqual([missing({ need: 16, needEvenings: 0 }), missing({ need: 1, needEvenings: 2 }), missing({ need: 1, needEvenings: 0 }), missing({ need: 9, needEvenings: 1 })], ['16 more chances', '2 more evenings', '1 more chance', '9 more chances over 1 more evening']);
+  const job = { id: 'when', title: 'x', say: 's' }, one = Array.from({ length: 6 }, (_, i) => map(i, { at: new Date(Date.UTC(2026, 0, i ? 2 + (i > 3) : 1, 18, i * 20)).toISOString(), job, picked: !i, counts: { when: { n: 10, hit: 4 } } }));
+  assert.match(verdictOf(build(one).current).text, /^2 more evenings/);
+  const moved = Array.from({ length: 9 }, (_, i) => map(i, { hero: i < 5 ? 'Ana' : 'Juno', job: i < 4 ? null : job, picked: i === 4, counts: { when: { n: 10, hit: i < 5 ? 2 : 9 } } })), o = build(moved).shown;
+  assert.equal(o.p.why, 'heroes'); assert.match(verdictOf(o).next, /other heroes/); assert.equal(verdictOf(o).plate, 'No clear change');
+});
+
+test('your own lines carry the name you had on that map', () => {
+  const m = readFile(file([map(1, { me: 'finch_2', counts: { when: { n: 1, hit: 1 } }, lines: { when: [{ hit: true, text: 'a', by: 'finch_2' }] } }), map(2)])).maps;
+  assert.equal(chances(m, 'when')[0].me, 'finch_2'); assert.equal(m[1].me, undefined);
+});
+
 /* ---------- The page itself, when a browser is there ---------- */
 let chromium = null;
 for (const from of [import.meta.url, 'file:///opt/node-tools/x.js']) try { chromium ||= createRequire(from)('playwright').chromium; } catch { /* not installed here */ }
@@ -100,11 +128,13 @@ test('the page: example, file, evidence, junk, another player, reload, delete', 
   await new Promise(done => server.listen(0, '127.0.0.1', done));
   const browser = await chromium.launch(); t.after(async () => { await browser.close(); server.close(); });
   const page = await browser.newPage({ viewport: { width: 420, height: 912 } }), wrong = [], base = `http://127.0.0.1:${server.address().port}`;
-  page.on('pageerror', e => wrong.push(e.message)); page.on('request', q => { if (!/^(?:blob|data):/.test(q.url()) && !q.url().startsWith(base)) wrong.push(q.url()); });
+  page.on('pageerror', e => wrong.push(e.message)); page.on('console', m => { if (/Content Security Policy/i.test(m.text())) wrong.push(m.text()); }); page.on('request', q => { if (!/^(?:blob|data):/.test(q.url()) && !q.url().startsWith(base)) wrong.push(q.url()); });
   await page.goto(`${base}/player/`); await page.waitForSelector('body.loaded');
   const open = body => page.setInputFiles('#file', { name: 'me.json', mimeType: 'application/json', buffer: Buffer.from(body) }), said = want => page.waitForFunction(w => document.querySelector('#said').textContent.includes(w), want);
   const kept = kind => page.evaluate(async k => (await (await import('./store.js')).all(k)).length, kind), wide = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
+  // The made-up season has to be the same in every browser as it is here.
+  assert.equal(await page.evaluate(async () => { const { sampleFile } = await import('./sample.js'); return new Set(Array.from({ length: 5 }, () => JSON.stringify(sampleFile()))).size === 1 && JSON.stringify(sampleFile()); }), text(sampleFile()));
   await page.click('#stage .plain'); await page.waitForSelector('#example:not([hidden])');
   assert.equal(await page.textContent('#stage .count b'), '11'); assert.equal(await page.textContent('#proof .kicker'), 'Improved');
   assert.equal(await kept('comms'), 0); assert.equal(await kept('ready'), 0); assert.ok(await page.isHidden('#save'));
@@ -113,19 +143,28 @@ test('the page: example, file, evidence, junk, another player, reload, delete', 
   await page.click('#leave'); assert.ok(await page.isHidden('#season'));
 
   await open('not json'); await said('not a player file'); assert.equal(await kept('comms'), 0);
-  const evil = '<img src=x onerror="window.owned=1">', maps = sampleFile().maps.map(m => ({ ...m, map: m.id.endsWith('-14') ? evil : m.map, lines: { ...m.lines, answer: m.lines.answer?.map(l => ({ ...l, text: evil, by: evil })) } }));
-  await open(text({ ...sampleFile(), player: evil, maps })); await said('14 maps added'); assert.equal(await kept('comms'), 14);
-  await open(text({ ...sampleFile(), player: evil, maps })); await said('14 already here'); assert.equal(await kept('comms'), 14);
+  const evil = '<img src=x onerror="window.owned=1">', maps = sampleFile().maps.map(m => ({ ...m, map: m.id.endsWith('-28') ? evil : m.map, lines: { ...m.lines, answer: m.lines.answer?.map(l => ({ ...l, text: evil, by: evil })) } }));
+  await open(text({ ...sampleFile(), player: evil, maps })); await said('28 maps added'); assert.equal(await kept('comms'), 28);
+  await open(text({ ...sampleFile(), player: evil, maps })); await said('28 already here'); assert.equal(await kept('comms'), 28);
   await page.click('#stage .count'); assert.ok(await page.isVisible('#sheet'));
   assert.equal(await page.locator('#sheet-list li').count(), 24); assert.ok((await page.textContent('#sheet-list')).includes(evil));
   await page.click('#sheet-switch [data-want=hit]'); assert.equal(await page.locator('#sheet-list li').count(), 11);
   await page.keyboard.press('Escape'); assert.ok(await page.evaluate(() => document.activeElement.matches('#stage .count')));
+  await page.click('#proof .was'); assert.ok(await page.locator('#sheet-list small:text-is("You")').count() > 0, 'own lines say You under another file name'); await page.keyboard.press('Escape');
   assert.equal(await page.evaluate(() => window.owned), undefined); assert.equal(await page.locator('main img[src="x"]').count(), 0);
 
-  await open(text({ ...sampleFile(), player: 'Tern', maps: sampleFile().maps.slice(0, 3).map(m => ({ ...m, id: `t-${m.id}` })) })); await page.waitForSelector('#ask:not([hidden])');
-  assert.equal(await kept('comms'), 14); await page.click('#ask button:nth-child(1)'); await said('3 maps added'); assert.equal(await kept('comms'), 3);
-  await page.reload(); await page.waitForSelector('body.loaded'); assert.match(await page.textContent('#kept'), /3 maps from Tern/);
+  // Someone else's file: everything about the first player goes, or nothing does. A coach code in this browser is not theirs to lose.
+  await page.evaluate(async () => { const s = await import('./store.js'), { newKey } = await import('./share.js'), { sampleEyes } = await import('./sample.js'), code = (await newKey()).code; await s.put('ready', { id: '2026-12-14', sleep: null, resting: 60, hrv: null, source: 'Watch' }); await s.put('beats', { id: '2026-12-14', source: 'Strap', points: [[1, 80]] }); await s.put('eyes', sampleEyes()); await s.put('settings', { id: 'ready', adult: true, habit: { type: 'hours' } }); await s.put('settings', { id: 'eyes-drills', runs: [1] }); await s.put('settings', { id: 'coach', code, name: 'Robin', player: 'x', items: { sleep: true } }); await s.put('settings', { id: 'coach-key', ...await newKey() }); });
+  await page.reload(); await page.waitForSelector('body.loaded'); const ids = () => page.evaluate(async () => (await (await import('./store.js')).all('settings')).map(x => x.id));
+  const tern = text({ ...sampleFile(), player: 'Tern', maps: sampleFile().maps.slice(0, 3).map(m => ({ ...m, id: `t-${m.id}` })) });
+  await open(tern); await page.waitForSelector('#ask:not([hidden])'); assert.match(await page.textContent('#ask p'), /maps, sleep, heart, eye data from this device and stops sharing with Robin/);
+  await page.click('#ask button:has-text("Leave it")'); assert.deepEqual([await kept('comms'), await kept('ready'), (await ids()).length], [28, 1, 5]);
+  await open(tern); await page.click('#ask button:has-text("Show Tern")'); await said('3 maps added');
+  assert.deepEqual([await kept('comms'), await kept('ready'), await kept('beats'), await kept('eyes')], [3, 0, 0, 0]); assert.deepEqual((await ids()).sort(), ['coach-key', 'player']);
+  await page.reload(); await page.waitForSelector('body.loaded'); assert.match(await page.textContent('#kept'), /3 maps from Tern/); assert.equal(await page.textContent('#ready .kicker'), 'Only you see this');
   const [down] = await Promise.all([page.waitForEvent('download'), page.click('#save')]); assert.equal(readFile(await read(await down.path(), 'utf8')).maps.length, 3);
-  await page.click('#wipe'); assert.equal(await kept('comms'), 3); await page.click('#ask .danger'); await said('Deleted'); assert.equal(await kept('comms'), 0); assert.ok(await page.isVisible('#stage .go'));
+  await page.click('#wipe'); await page.waitForSelector('#ask:not([hidden])'); assert.match(await page.textContent('#ask p'), /Your own coach code/); assert.equal(await kept('comms'), 3);
+  await page.click('#ask button:has-text("Yes, delete it all")'); await said('Deleted'); assert.equal(await kept('comms'), 0); assert.deepEqual(await ids(), ['coach-key']); assert.ok(await page.isVisible('#stage .go'));
+  await open(tern); await said('3 maps added'); await page.click('#wipe'); await page.click('#ask button:has-text("my coach code")'); await said('Deleted'); assert.deepEqual(await ids(), []);
   assert.deepEqual(wrong, []);
 });

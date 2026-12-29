@@ -27,6 +27,7 @@ The first start downloads the speech tools. With an NVIDIA card that is about 1.
 | `/scrim stop` | It leaves, writes the transcript and coaches the last map. You can watch every line land |
 | `/scrim voice` | `on`: the coach speaks in voice after each map. `off`, the normal setting: it only speaks when someone presses Hear the coach |
 | `/scrim name` | Saves your Overwatch name, so Fight Room matches you to the right player |
+| `/scrim me` | Only you see the answer: your job, your count, and a file for [your player page](player.md) |
 | `/scrim forget` | Deletes your voice and your lines from every saved scrim |
 
 - Nobody is recorded until they press Agree. Pressing Don't record me later deletes what was recorded of you.

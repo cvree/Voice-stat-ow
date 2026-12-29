@@ -62,6 +62,7 @@ export function record(id, source, values) {
   return r;
 }
 const fromOf = (r, f) => r.from ? r.from[f] : r[f] === null || r[f] === undefined ? undefined : r.source;
+const has = (names, source) => !!names?.split(' + ').includes(source);
 const label = from => [...new Set(Object.values(from).filter(Boolean))].join(' + ');
 /** The newest import wins, number by number. What it does not know is kept. */
 export function mergeReady(old, now) {
@@ -74,7 +75,7 @@ export function mergeReady(old, now) {
 /** The record without one source. Null when nothing is left. */
 export function withoutSource(r, source) {
   const out = { ...r, from: {} };
-  for (const f of FIELDS) { if (fromOf(r, f) === source) out[f] = null; else if (r[f] ?? null) out.from[f] = fromOf(r, f); }
+  for (const f of FIELDS) { if (has(fromOf(r, f), source)) out[f] = null; else if (r[f] ?? null) out.from[f] = fromOf(r, f); }
   out.source = label(out.from);
   return out.source ? out : null;
 }
@@ -93,7 +94,8 @@ export function mergeBeats(old, id, source, points) {
   parts[source] = [...new Map([...parts[source] || [], ...points]).entries()].sort((a, b) => a[0] - b[0]);
   return beatsRecord(id, parts);
 }
-export const beatsWithout = (r, source) => { const parts = { ...r.parts || { [r.source]: r.points } }; delete parts[source]; return beatsRecord(r.id, parts); };
+// Beats of two devices that were stored without saying which is which cannot be told apart, so all of them go.
+export const beatsWithout = (r, source) => beatsRecord(r.id, Object.fromEntries(Object.entries(r.parts || { [r.source]: r.points }).filter(([s]) => !has(s, source))));
 /** [[epoch seconds, bpm]] -> Map(day -> points), one point per five seconds at most */
 export function beatsByDay(points, offsetAt = hereOffset, step = 5) {
   const days = new Map(); let last = -1;

@@ -28,7 +28,7 @@ async function draw() {
     el('div', 'tools', plate('go', 'Copy my code', async () => {
       try { await navigator.clipboard.writeText(link()); tell('Copied. Send the link to your player.'); } catch { const i = el('input'); i.value = link(); i.readOnly = true; $('said').replaceChildren(el('label', 'field', el('span', '', 'Send this link to your player'), i)); i.focus(); i.select(); }
     }), plate('plain', 'Open an update', () => $('file').click()),
-    plate('plain', 'New code', () => ask('Updates made for your old code stop opening, and every player needs the new one.', [['Keep this one'], ['Make a new code', make]]))),
+    plate('plain', 'New code', () => ask('Updates made for your old code stop opening, and every player needs the new one.', [['Keep this one'], ['Make a new code', make], ['Delete my code', async () => { try { await store.remove('settings', ID); key = null; await draw(); tell('Deleted. Updates made for it stay closed.'); } catch { tell('The code could not be deleted. Try again.'); } }]]))),
     el('p', 'quiet', 'Your code lives in this browser. Come back to this one to open updates.'));
 }
 
