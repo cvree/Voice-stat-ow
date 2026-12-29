@@ -2,7 +2,7 @@
 
 New here? [See it work first](../automation/).
 
-The bot sits in your voice channel, records the players who agree, writes the transcript and opens it in Fight Room. It runs on your own computer, so there is nothing to pay for: no server, no subscription and no AI service.
+The bot sits in your voice channel, records the players who agree, coaches each map, writes the transcript and opens it in Fight Room. It runs on your own computer, so there is nothing to pay for: no server, no subscription and no AI service.
 
 **Not tested yet:** a real Discord call. Everything after the voice arrives has been run from start to finish with generated voices. Do a [ten-minute test call](#the-soak-test-that-decides-the-capture-path) before you trust it with a scrim.
 
@@ -23,7 +23,9 @@ The first start downloads the speech tools. With an NVIDIA card that is about 1.
 | Type in Discord | What happens |
 | --- | --- |
 | `/scrim start` | The bot joins your voice channel and posts Agree and Don't record me buttons |
-| `/scrim stop` | It leaves and writes the transcript. You can watch every line land |
+| `/scrim map` | The map is over. The coach listens back and posts the debrief. Recording goes on. The Map over button does the same |
+| `/scrim stop` | It leaves, writes the transcript and coaches the last map. You can watch every line land |
+| `/scrim voice` | `on`: the coach speaks in voice after each map. `off`, the normal setting: it only speaks when someone presses Hear the coach |
 | `/scrim name` | Saves your Overwatch name, so Fight Room matches you to the right player |
 | `/scrim forget` | Deletes your voice and your lines from every saved scrim |
 
@@ -31,6 +33,23 @@ The first start downloads the speech tools. With an NVIDIA card that is about 1.
 - Someone who joins late gets a message asking them to choose.
 - The bot stops by itself when everyone has left for a minute, or after five hours.
 - If the window closes during a scrim, open it again. The transcript is made from what was saved.
+
+## The coach
+
+After every map the bot posts a short debrief that the whole channel can read: one fight to copy, one to fix with the words to say next time, one job for each player and one for the team. The next map checks the same jobs. A job stays until it is a habit, seven times in the last ten chances.
+
+- **It is silent while you play.** The bot is muted the whole time and only unmutes to play a debrief.
+- **Hear the coach** plays the debrief in your voice channel, with short clips of the calls it talks about. Anyone in the channel can press it. Press it again to stop.
+- With `/scrim voice on` it speaks by itself after a map, but only if the debrief is ready within four minutes and no new map or game log has started. Otherwise it waits for the button.
+- After `/scrim stop` it comes back into the channel to play, then leaves.
+- **With a ScrimTime log** it knows who died, who had ults and who won. **Without one** it works from the voices alone, and says "I heard" for everything it cannot check. It uses a log only when the voice clearly lines up with it.
+- It looks back over the last ten maps on the same Discord server, so two teams on two servers do not mix.
+- If you never type `/scrim map`, the whole recording is coached as one map.
+- The debrief quotes players by name in the channel. If someone presses Don't record me or types `/scrim forget`, every debrief they were in is made again without them, and the message in Discord is changed. A teammate's line that says their name can still be quoted.
+
+How long the debrief takes depends on the computer. With an NVIDIA card it has not been timed yet. Without one, a map can take longer than the break between maps.
+
+If you added the bot before the coach existed, give it the Speak permission in your server settings.
 
 ## Watch it work
 
@@ -63,7 +82,9 @@ Copy a line from `bot/.env.example` into `bot/.env`, then start the bot again.
 | `HOME_NETWORK` | Lets another computer at home open Fight Room from a spare PC. The window prints the link. Windows asks once to let Node.js through the firewall | no |
 | `POST_TRANSCRIPT` | Also posts the transcript file in the Discord channel, for teammates to add to Fight Room | no |
 | `OPEN_BROWSER` | Opens the Live page and Fight Room by itself | yes |
-| `KEEP_AUDIO_DAYS` | Deletes voice after this many days | 14 |
+| `KEEP_AUDIO_DAYS` | Deletes voice and spoken debriefs after this many days. Written ones stay | 14 |
+| `COACH` | Coaches each map and posts the debrief | yes |
+| `COACH_VOICE` | Which voice the coach has. Others: `am_fenrir`, `af_heart`, `bm_george`, `bf_emma` | am_michael |
 | `LOG_FOLDER` | Where the Workshop logs are, if not in Documents | found by itself |
 | `MODEL` | Speech model | large-v3-turbo with an NVIDIA card, small without |
 | `TEAM_WORDS` | Nicknames and words your team uses | empty |
@@ -79,7 +100,9 @@ Tell everyone who might be heard that a recording bot is there. The rules on rec
 - Discord encrypts every voice call from end to end. `@discordjs/voice` 0.19.2 takes part in that encryption through `@snazzah/davey`. The versions are fixed in `bot/package-lock.json`.
 - Each player gets one Ogg file. The gaps are filled with silence, so second 90 of the file is second 90 of the recording.
 - A piece of voice that arrives still locked is dropped and counted. The count is `lost` in the `session.json` file of that scrim. A handful is normal.
-- `tools/transcribe.py` turns the files into text after the scrim, at low priority. It reports each step, and `bot/progress.mjs` passes that on to Discord and the Live page.
+- `tools/transcribe.py` turns the files into text after each map and after the scrim, at low priority. Each map is written once, then joined.
+- `site/coach/coach.js` makes the debrief with fixed rules and no AI service. `tools/speak.py` reads it out with a voice that runs on this computer.
+- While it writes, `transcribe.py` reports each step, and `bot/progress.mjs` passes that on to Discord and the Live page.
 
 ## The soak test that decides the capture path
 
@@ -95,6 +118,8 @@ Start with ten minutes and two people. Then run this once with the whole team be
 | `lost` in `session.json` | Under 2 percent of `packets` |
 | Missing numbers | None |
 | Someone presses Don't record me | Their file is gone at once |
+| The Map over button in the middle | A debrief comes, and the recording has no gap there |
+| Hear the coach | Everyone hears it from the first word, and the bot is muted again after |
 
 These limits are proposals, not measured results.
 

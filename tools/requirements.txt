@@ -1,3 +1,5 @@
 faster-whisper==1.2.1
 # faster-whisper 1.2.1 cannot open audio with newer PyAV releases (checked against 19.1.0).
 av==16.1.0
+# The coach's voice. Runs on the processor.
+kokoro-onnx==0.7.0

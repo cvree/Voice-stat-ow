@@ -40,6 +40,7 @@ The [Discord bot](docs/discord-bot.md) makes the transcript for you. Without it,
 | Item | Purpose |
 | --- | --- |
 | `site/` | Home page (`index.html`), styles and small page scripts |
+| `site/coach/` | The coach: one debrief per map, one job per player |
 | `site/room/` | Fight Room |
 | `site/automation/` | What the Discord bot does, and how to set it up |
 | `site/live/` | Live transcript: every voice and line while the bot records and writes |
@@ -68,6 +69,7 @@ A push to `main` runs the checks and deploys to https://cvree.github.io/Voice-st
 
 ## Field manual
 
+- [The coach](docs/coach.md)
 - [Fight Room guide](docs/fight-room.md)
 - [Getting started: website vs application](docs/getting-started.md)
 - [Architecture and trust boundaries](docs/architecture.md)

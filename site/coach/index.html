@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0c1830">
+  <meta name="description" content="When a map ends, the coach plays your own calls back and gives every player one job for the next one.">
+  <meta property="og:title" content="Your team has a coach now.">
+  <meta property="og:description" content="When a map ends, the coach plays your own calls back and gives every player one job for the next one.">
+  <meta property="og:type" content="website">
+  <title>Coach: Voice Stat</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/mark.svg">
+  <link rel="preload" href="../assets/barlow-condensed-800-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="coach.css">
+  <script type="module" src="../app.js"></script>
+  <script type="module" src="page.js"></script>
+</head>
+<body class="coach">
+<a class="skip" href="#fights">Skip to the fights</a>
+<header class="bar">
+  <a class="brand" href="../"><img src="../assets/mark.svg" width="34" height="34" alt=""><span>Voice Stat</span></a>
+  <nav aria-label="Main"><a href="./" aria-current="page">Coach</a><a href="../room/">Fight Room</a><a href="../pro/">Call It</a><a href="../automation/">Automation</a><a href="../docs/">Docs</a></nav>
+</header>
+<main id="main">
+  <section class="stage" id="stage" data-tone="idle" aria-labelledby="title">
+    <div class="ground" id="ground" aria-hidden="true"></div>
+    <div class="cast" id="cast" aria-hidden="true"><img src="../assets/art/cut/bastion.webp" width="760" height="414" alt="" fetchpriority="high"></div>
+    <div class="front">
+      <p class="kicker" id="kicker" hidden></p>
+      <h1 id="title">Your team has <span>a coach now.</span></h1>
+      <p class="caption" id="caption">Map over? It plays your own calls back, then gives everyone one job.</p>
+      <ol class="reel" id="reel" aria-hidden="true" hidden></ol>
+      <div class="controls"><button type="button" class="go" id="play" disabled><span>Hear the coach</span></button><button type="button" class="plain" id="next" hidden><span>Next</span></button></div>
+      <p class="sr" role="status" id="status"></p>
+    </div>
+  </section>
+
+  <div class="source" id="source"></div>
+  <p class="none" id="none" hidden></p>
+
+  <div id="report" hidden>
+    <section class="fights" id="fights" tabindex="-1" aria-labelledby="fights-title">
+      <h2 id="fights-title">Four things to say <span>before every fight</span></h2>
+      <div class="strip" id="strip" role="group" aria-label="Fights"></div>
+      <div class="chosen" id="call" aria-live="polite"></div>
+    </section>
+    <section class="drill" id="drill" aria-labelledby="drill-title"></section>
+    <section class="jobs" aria-labelledby="jobs-title">
+      <h2 id="jobs-title">One job each</h2>
+      <p>Get it right 7 times out of 10, then move on to the next one.</p>
+      <div class="picker" id="picker" role="group" aria-label="Players"></div>
+      <div class="cards" id="cards"></div>
+    </section>
+    <section class="setups" id="setups" aria-labelledby="setups-title">
+      <h2 id="setups-title">Fights you set up</h2>
+      <p>You said it early, someone acted on it, and the fight went your way.</p>
+      <ul id="setup-list"></ul>
+      <button type="button" class="plain more" id="more" hidden><span>Show them all</span></button>
+    </section>
+    <section class="answers" id="answers" aria-labelledby="answers-title">
+      <h2 id="answers-title">Did anyone answer?</h2>
+      <ul id="loop"></ul>
+      <div id="unanswered"></div>
+    </section>
+    <section class="together" id="together" aria-labelledby="together-title"></section>
+  </div>
+
+  <section class="get" aria-labelledby="get-title">
+    <img src="../assets/art/cut/bastion.webp" width="760" height="414" alt="" loading="lazy" decoding="async">
+    <h2 id="get-title">Get it for your team</h2>
+    <p>It is part of the free Discord bot. It stays silent while you play. Turn the spoken part on, or just read it.</p>
+    <div class="starts"><a class="go" href="../automation/#setup"><span>Set up the bot</span></a><a class="plain" href="../docs/discord-bot.html"><span>Full guide</span></a></div>
+    <p class="new"><b>It is new.</b> The bot has not been tried in a real Discord call yet. Test it with two people first.</p>
+  </section>
+</main>
+<noscript><p class="none">The coach needs JavaScript.</p></noscript>
+<footer class="foot">
+  <nav aria-label="Footer"><a href="../docs/">Docs</a><a href="../docs/privacy.html">Privacy</a><a href="https://github.com/cvree/Voice-stat-ow" data-repository-link>Source code</a></nav>
+  <p>Voice Stat is a fan project. It is not affiliated with Blizzard. Overwatch and its art belong to Blizzard Entertainment.</p>
+</footer>
+</body>
+</html>

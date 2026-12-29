@@ -3,9 +3,9 @@ name: Check the Discord bot
 on:
   push:
     branches: [main]
-    paths: ['bot/**', 'tools/**', '.github/workflows/bot.yml']
+    paths: ['bot/**', 'tools/**', 'site/coach/*.js', 'site/room/*.js', '.github/workflows/bot.yml']
   pull_request:
-    paths: ['bot/**', 'tools/**', '.github/workflows/bot.yml']
+    paths: ['bot/**', 'tools/**', 'site/coach/*.js', 'site/room/*.js', '.github/workflows/bot.yml']
 
 permissions:
   contents: read
@@ -51,3 +51,16 @@ jobs:
           bot\.venv\Scripts\python.exe tools\transcribe.py session -o comms.json --model tiny.en
           Get-Content comms.json
           if (-not (Select-String -Path comms.json -Pattern 'regroup' -Quiet)) { exit 1 }
+      - name: The coach says a report out loud with a player's own voice in it
+        shell: pwsh
+        run: |
+          bot\.venv\Scripts\python.exe -m unittest tools\test_speak.py
+          if ($LASTEXITCODE) { exit 1 }
+          '[{"say":"Fight one. Listen."},{"clip":{"voice":"Bee","from":0,"to":3}},{"say":"Say what you wait for."}]' | Set-Content script.json
+          bot\.venv\Scripts\python.exe tools\speak.py session --script script.json -o coach.ogg
+          if ($LASTEXITCODE) { exit 1 }
+          Get-Content coach.times.json
+          if (Select-String -Path coach.times.json -Pattern 'null' -Quiet) { exit 1 }
+          bot\.venv\Scripts\python.exe tools\transcribe.py coach.ogg -o coach-heard.json --model tiny.en
+          Get-Content coach-heard.json
+          if (-not (Select-String -Path coach-heard.json -Pattern 'wait for' -Quiet)) { exit 1 }

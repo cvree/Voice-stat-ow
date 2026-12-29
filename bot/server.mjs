@@ -34,7 +34,11 @@ export function sessionView(store, session) {
   if (existsSync(store.path(session.id, 'comms.json'))) files.push({ name: 'comms.json', url: `${base}/comms.json` });
   const audio = session.tracks.filter(t => existsSync(store.path(session.id, t.file))).map(t => ({ name: t.name, url: link('voice', t.file) }));
   const sessions = store.list().filter(s => s.state === 'ready').map(s => ({ id: s.id, startedAt: s.startedAt }));
-  return { id: session.id, state: session.state, files, audio, sessions };
+  const coach = (session.maps || []).filter(m => existsSync(store.path(session.id, `coach-${m.n}.json`))).map(({ n }) => {
+    const made = end => existsSync(store.path(session.id, `coach-${n}.${end}`)) ? link('coach', `${n}.${end}`) : null;
+    return { n, map: store.report(session.id, n)?.map || '', json: made('json'), audio: made('ogg'), times: made('times.json') };
+  });
+  return { id: session.id, state: session.state, files, audio, coach, sessions };
 }
 
 // Keeps the page's connection open and sends every change down it.
@@ -71,6 +75,7 @@ export function serve({ store, site, port, homeNetwork, live = new Map() }) {
         }
         const path = kind === 'comms.json' ? store.path(session.id, 'comms.json')
           : kind === 'voice' ? session.tracks.some(t => t.file === name) && store.path(session.id, name)
+          : kind === 'coach' ? /^\d+\.(json|ogg|times\.json)$/.test(name) && store.path(session.id, `coach-${name}`)
           : kind === 'log' ? store.log(session, name) : null;
         return path && existsSync(path) ? sendFile(req, res, path) : end(404);
       }
@@ -88,3 +93,4 @@ export function serve({ store, site, port, homeNetwork, live = new Map() }) {
 
 export const roomLink = (store, port, id, host = '127.0.0.1') => `http://${host}:${port}/room/#bot=${store.key}/${id}`;
 export const livePage = (store, port, id, host = '127.0.0.1') => `http://${host}:${port}/live/#bot=${store.key}/${id}`;
+export const coachPage = (store, port, id, n, host = '127.0.0.1') => `http://${host}:${port}/coach/#bot=${store.key}/${id}/${n}`;

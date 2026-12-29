@@ -111,7 +111,7 @@ test('forget removes one voice and its lines everywhere, and nothing else', () =
   const { id } = rec.finish();
   store.saveTranscript(id, { speakers: [{ name: 'Bee', segments: [] }, { name: 'Ant', segments: [] }] });
   store.setName('1', 'Bee');
-  assert.equal(store.forget('1'), 1);
+  assert.deepEqual(store.forget('1').map(s => s.id), [id]);
   assert.deepEqual(store.transcript(id).speakers.map(s => s.name), ['Ant']);
   assert.ok(!existsSync(store.path(id, '1.ogg')) && existsSync(store.path(id, '2.ogg')));
   assert.deepEqual(store.names(), {});
