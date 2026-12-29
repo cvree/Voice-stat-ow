@@ -6,7 +6,7 @@ import { review, ultLabel } from '../room/grade.js';
 import { ROLE, ULT_NAME, buildWords, plain } from '../room/words.js';
 import { readFight, tidy } from './fightcall.js';
 
-export const RULES = { early: 3, warnFrom: 20, answer: 8, gap: 14, window: 10, clear: .7, least: 5 };
+export const RULES = { early: 3, warnFrom: 20, answer: 8, gap: 14, window: 10, clear: .7, least: 5, down: 10, noTime: 2 };
 export const PARTS = { what: 'What', when: 'When', where: 'Where', if: 'What if' };
 
 // Words that are an ultimate only when that hero is in the match.
@@ -125,14 +125,35 @@ function mostPlayed(log, player) {
   return Object.entries(time).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
 }
 
+// Only words that take it back. Laughing is not one of them: "haha okay, we play main" is still a plan.
+const JOKE = /\b(?:jk|kidding|joking)\b/;
+// What an answer can sound like. "No" and "one sec" tell the caller as much as "copy" does.
+const REPLY = /^(?:(?:oh|uh|um|ah|haha\w*|lol|lmao|yo|hey|wait|sorry)[ ,.!]+)*(?:ok|okay|yep|yeah|yes|yup|copy|got it|gotcha|bet|sure|on it|with you|heard|say less|sounds good|alright|all right|mhm|roger|understood|will do|can do|i got you|got you|(?:just )?(?:one|1|a|two|2) sec(?:ond)?s?|hold on|wait|nope|nah|no(?=$|[,.!]| (?:i|i'm|we|not|can't|sorry|way)\b)|not (?:ready|yet)|(?:i )?(?:can't|cannot|don't have|do not have)|i'm not ready)\b/;
+const PRAISE = /\b(?:nice|good|great|well|gg|thanks|thank you|love|sorry|my bad|unlucky)\b/;
+const DO = 'please|wait|come|go|open|play|hold|take|use|save|keep|peel|watch|look|start|follow|help|stay|get|pop|be|jump|dive|swing|push|kite|peek|back|speed|heal|pocket|mark|cover|block|kill|focus|set up|rotate|don\'t|do', SO = '(?:(?:ok|okay|so|and|then|hey|yo|alright|but|also|now) )*';
+const ASKED = new RegExp(`^ (?:you|can|could|when|if|on|with|your|first|then|${DO})\\b`), OPENS = new RegExp(`^${SO}(?:[a-z]+ and )?$`), TOLD = new RegExp(`^${SO}(?:${DO})\\b|\\b(?:you|your|please)\\b`);
+const DONE_TO = /\b(?:peel|peeling|heal|healing|save|saving|help|helping|pocket|nano|speed|follow|bubble|watch|cover|kill|focus|for|on|with|behind|to|near|at|and|than|like|got|off) $/;
+// Is this line talking to that player? "Kiriko, come top" and "Quill open main" are. "Kiriko died" and "I'll peel Kiriko" only mention them.
+export function asks(said, name) {
+  const at = new RegExp(`\\b(?:${name})\\b`);
+  return said.split(/[.;!?,]+/).some(part => {
+    const s = part.trim(), m = s.match(at);
+    if (!m || PRAISE.test(s)) return false;
+    const before = s.slice(0, m.index), after = s.slice(m.index + m[0].length).replace(/^ and [a-z]+(?= |$)/, '');
+    if (OPENS.test(before)) return !after || ASKED.test(after);
+    if (/\b(?:want|need|let) $/.test(before)) return /^(?: to)? [a-z]/.test(after);
+    // At the end it is a name being called, unless something is done to them: "hold main Quill", not "heal Quill".
+    return !after && TOLD.test(before) && !DONE_TO.test(before);
+  });
+}
+
 /**
+ * Reads one map: every call, every fight with what was said before it, and each player's chances and hits.
  * segments: [{ speaker, start, end, text }] in recording seconds.
  * game: { log, charge, roster, team, offset } when there is a log that lines up.
  * span: { from, to } in recording seconds, when the log covers more than was recorded.
- * past: earlier reports from this team, oldest first.
  */
-export function coach({ segments, game = null, span = null, past = [], slang = {}, map = '', names = {} }) {
-  past = past.filter(r => Array.isArray(r?.players) && r.team);
+export function listen({ segments, game = null, span = null, slang = {}, names = {} }) {
   const words = buildWords(game?.log.players.flatMap(p => p.heroes.map(h => h.hero)) || [], slang);
   const offset = game?.offset || 0, back = t => round(t - offset);
   const sorted = joined(segments.filter(s => s.text).sort((a, b) => a.start - b.start));
@@ -153,6 +174,9 @@ export function coach({ segments, game = null, span = null, past = [], slang = {
   }
   for (const c of calls) { c.said = tidy(c.text); c.fight0 = c.fight; c.fight = readFight(c.text, c.read); }
   if (!game) fights = hearFights(calls);
+  // A joke is no plan and no answer. It asks nothing of anyone.
+  for (const c of calls) c.ack = Boolean(c.read.ack) || REPLY.test(c.said);
+  for (const c of calls) if (JOKE.test(c.said)) { c.joke = true; c.ack = false; c.fight = { parts: [], count: false, commit: false, ask: false }; c.read = { ...c.read, ack: false, claims: [], ults: [], targets: [] }; }
   const voices = [...new Set(calls.map(c => c.voice))];
   const nameOf = voice => calls.find(c => c.voice === voice).who;
   const quote = c => c && ({ voice: c.voice, who: c.who, hero: game && c.hero || heroOf(c.voice), text: c.text, from: back(c.start), to: back(c.end) });
@@ -176,14 +200,30 @@ export function coach({ segments, game = null, span = null, past = [], slang = {
 
   const played = voices.map(voice => {
     const mine = calls.filter(c => c.voice === voice), player = mine.find(c => c.player)?.player || null, hero = heroOf(voice);
-    return { voice, who: nameOf(voice), player, hero, chances: Object.fromEntries(Object.keys(JOBS).map(k => [k, []])) };
+    return { voice, who: nameOf(voice), player, hero, away: [], chances: Object.fromEntries(Object.keys(JOBS).map(k => [k, []])) };
   });
   for (const p of played) measure(p);
 
+  // Nobody has a chance in a fight they were not there for. With a full log that is clear. Without one, a voice that is
+  // missing for the first or last three fights of the map came late or had left.
+  function away(p, f, i) {
+    if (game?.log.hasDamage && p.player) return !game.log.events.some(e => e.at >= f.start - 30 && e.at <= f.end && (e.player === p.player || e.victim?.player === p.player) && e.type !== 'player_stat');
+    const mine = calls.filter(c => c.voice === p.voice), first = all.findIndex(f => f.end >= mine[0].start), last = all.findLastIndex(f => f.setupStart <= mine.at(-1).end);
+    return first >= 3 && i < first || last >= 0 && i > last && last < all.length - 3;
+  }
+  // Waiting to respawn when it was said. Only the log knows.
+  function down(p, at) {
+    const died = game && p.player && game.log.events.findLast(e => e.type === 'kill' && e.victim.player === p.player && e.at <= at && at - e.at < RULES.down);
+    return Boolean(died) && !game.log.events.some(e => e.type === 'mercy_rez' && e.victim.player === p.player && e.at >= died.at && e.at <= at);
+  }
+
   function measure(p) {
-    const add = (key, f, hit, call) => p.chances[key].push({ fight: f.number, hit: Boolean(hit), ...(call && { call }) });
-    const alias = [p.who, p.voice].map(n => plain(n).split(/[^a-z0-9]+/)[0]).filter(n => n.length > 2 && !COMMON.test(n));
+    const add = (key, f, hit, call, more) => p.chances[key].push({ fight: f.number, hit: Boolean(hit), ...(call && { call }), ...more });
+    // Two players who share a first word share nothing: "Rook" could be either.
+    const first = q => new Set([q.who, q.voice].map(n => plain(n).split(/[^a-z0-9]+/)[0]));
+    const alias = [...first(p)].filter(n => n.length > 2 && !COMMON.test(n) && !played.some(q => q !== p && first(q).has(n)));
     all.forEach((f, i) => {
+      if (away(p, f, i)) { p.away.push(f.number); return; }
       const hero = game && p.player ? heroAt(game.log, p.player, f.start) : p.hero;
       const mine = f.setup.filter(c => c.voice === p.voice);
       const led = mine.filter(c => c.fight.parts.length);
@@ -203,9 +243,17 @@ export function coach({ segments, game = null, span = null, past = [], slang = {
       }
       const others = f.setup.filter(c => c.voice !== p.voice && c.fight.parts.length);
       // Their Rein is not our Rein, and "when Rein swings" is not a request.
-      const byHero = c => !theirs.has(hero) && !c.read.targets.includes(hero) && !(c.fight.when || '').includes(plain(called(hero))) && new RegExp(`\\b${plain(called(hero))}\\b`).test(c.said);
-      const named = others.find(c => hero && (c.read.ults.some(u => u.hero === hero) || byHero(c)) || alias.some(a => new RegExp(`\\b${a}\\b`).test(c.said)));
-      if (named) { const c = calls.find(c => c.voice === p.voice && c.start >= named.start && c.start - named.end <= RULES.answer && (c.read.ack || c.fight.parts.length || c.fight.commit || c.read.ults.length || c.read.claims.some(x => x.side === 'ours'))); add('answer', f, c, c || named); }
+      const byHero = c => !theirs.has(hero) && !c.read.targets.includes(hero) && !(c.fight.when || '').includes(plain(called(hero))) && asks(c.said, `${plain(called(hero))}|${plain(hero)}`);
+      const calling = others.filter(c => hero && (c.read.ults.some(u => u.hero === hero) || byHero(c)) || alias.some(a => asks(c.said, a)));
+      if (calling.length) {
+        const reply = n => calls.find(c => c.voice === p.voice && c.start >= n.start && c.start - n.end <= RULES.answer && (c.ack || c.fight.parts.length || c.fight.commit || c.read.ults.length || c.read.claims.some(x => x.side === 'ours')));
+        // Two callers can both name you. An answer to either one is an answer.
+        const named = calling.find(reply) || calling[0], c = reply(named);
+        // Doing it is an answer too: the ult they asked for, used before the fight was over.
+        const did = !c && game && p.player && calling.find(n => n.read.ults.some(u => u.hero === hero && u.intent !== 'hold') && game.log.events.some(e => e.type === 'ultimate_start' && !e.copied && e.player === p.player && e.at >= n.start && e.at <= f.end));
+        // Nobody owes an answer while dead, or in the last seconds before it starts.
+        if (c || did || calling.some(n => f.start - n.end >= RULES.noTime && !down(p, n.end))) add('answer', f, c || did, c || did || named, { to: did || named, ...(c ? { after: Math.max(0, c.start - named.end) } : did && { acted: true }) });
+      }
       if (!others.some(c => c.start < f.start - 8)) { const c = mine.find(c => c.fight.ask || c.fight.parts.length); add('prompt', f, c, c); }
       if (i) { const c = calls.find(c => c.voice === p.voice && c.start > all[i - 1].end - 2 && c.start < f.start - 3 && c.read.claims.some(x => x.side === 'theirs')); add('track', all[i - 1], c, c); }
       const useful = mine.find(c => c.fight.parts.length || c.fight.commit || c.read.claims.length || c.read.ults.length || c.read.targets.length);
@@ -220,8 +268,9 @@ export function coach({ segments, game = null, span = null, past = [], slang = {
     // One caller can take three lines to say one plan. An answer to any of them counts.
     return [...new Set(plans.map(c => c.voice))].map(voice => {
       const mine = plans.filter(c => c.voice === voice), by = mine.map(c => picked(c, f)).find(Boolean);
-      const heard = by?.did === 'answered it' || mine.some(c => calls.some(x => x.voice !== voice && x.start >= c.start && x.start - c.end <= RULES.answer && (x.read.ack || x.fight.commit || x.fight.parts.length > 0)));
-      return { fight: f.number, how: heard ? 'answered' : by ? 'followed' : 'none', quote: quote(mine.at(-1)) };
+      const replies = plan => calls.filter(x => x.voice !== voice && x.start >= plan.start && x.start - plan.end <= RULES.answer && (x.ack || x.fight.commit || x.fight.parts.length > 0));
+      const plan = mine.find(c => replies(c).length), heard = Boolean(plan);
+      return { fight: f.number, voice, how: heard ? 'answered' : by ? 'followed' : 'none', plan: plan || mine.at(-1), plans: mine, replies: plan ? replies(plan) : [], by, quote: quote(mine.at(-1)) };
     });
   });
   const team = { full: [], clear: [], loop: [], second: [], sum: [] };
@@ -248,9 +297,20 @@ export function coach({ segments, game = null, span = null, past = [], slang = {
       const used = c.read.ults.filter(u => u.intent !== 'hold').map(u => game.log.events.find(e => e.type === 'ultimate_start' && e.team === game.team && e.player !== c.who && e.hero === u.hero && e.at >= f.start - 12 && e.at <= f.end)).find(Boolean);
       if (used) return { who: used.player, did: `used ${ultOf(used.hero, 'an ult')} on it` };
     }
-    const answer = calls.find(x => x.voice !== c.voice && x.start >= c.start && x.start - c.end <= RULES.answer && (x.read.ack || x.fight.commit));
+    const answer = calls.find(x => x.voice !== c.voice && x.start >= c.start && x.start - c.end <= RULES.answer && (x.ack || x.fight.commit));
     return answer ? { who: answer.who, did: 'answered it' } : null;
   }
+
+  return { game, R, calls, fights: all, theirs, played, loop, team, setups, back, quote };
+}
+
+/**
+ * One map's debrief. Takes what listen() takes, and past: earlier reports from this team, oldest first.
+ * jobs: { voice: { key, picked } or null } keeps the jobs this map already gave out, for when it is coached again.
+ */
+export function coach({ past = [], map = '', jobs: given = {}, ...input }) {
+  past = past.filter(r => Array.isArray(r?.players) && r.team);
+  const { game, R, calls, fights: all, theirs, played, loop, team, setups, back, quote } = listen(input);
 
   /* Progress: a job stays until it is a habit, and is checked again on every map. */
   const recent = (key, voice, now) => [...past.flatMap(r => (voice ? r.players.find(p => p.voice === voice)?.bits?.[key] : r.team.bits?.[key]) || []), ...now].slice(-RULES.window);
@@ -266,7 +326,9 @@ export function coach({ segments, game = null, span = null, past = [], slang = {
     const held = last && !idle ? last.key : null;
     let finished = null;
     const make = (key, kept) => { const b = recent(key, voice, bits(chances)[key] || []); return { key, kept, hits: b.filter(Boolean).length, n: b.length, bits: b, here: { hits: (chances[key] || []).filter(c => c.hit).length, n: (chances[key] || []).length } }; };
-    if (held && table[held]) { const job = make(held, true); if (!done(job.bits)) return { job, finished }; finished = { key: held, title: table[held].title, hits: job.hits, n: job.n }; }
+    const g = voice && Object.hasOwn(given, voice) ? given[voice] : undefined;
+    if (held && table[held]) { const job = make(held, true); if (g === undefined ? !done(job.bits) : g?.key === held) return { job, finished }; finished = { key: held, title: table[held].title, hits: job.hits, n: job.n }; }
+    if (g !== undefined) { if (g) taken.add(g.key); return { job: g && make(g.key, !g.picked), finished }; }
     const open = Object.keys(table).filter(k => k !== last?.key && !skip(k)).map(k => { const b = recent(k, voice, bits(chances)[k] || []); return { k, n: b.length, need: b.length < enough || share(b) >= RULES.clear ? 0 : (1 - share(b)) * table[k].weight }; }).filter(o => o.need > .1).sort((a, b) => b.need - a.need);
     const pick = open.find(o => !taken.has(o.k)) || open[0];
     if (!pick) return { job: null, finished };
@@ -356,7 +418,7 @@ export function script(r) {
     if (crowd) add(aloud(r.fix.text), about);
     add(`Next time, say this: ${r.fix.say}`, { show: 'fix', fight: r.fix.fight });
   }
-  for (const p of r.players) if (p.finished) add(`${read(p.who)}, that habit is done. ${p.finished.title}: ${number(p.finished.hits)} of the last ${number(p.finished.n)}.`, { show: 'player', voice: p.voice });
+  for (const p of r.players) if (p.finished) add(`${read(p.who)}, time for the next job. ${p.finished.title}: ${number(p.finished.hits)} of the last ${number(p.finished.n)}.`, { show: 'player', voice: p.voice });
   const busy = r.players.filter(p => p.job);
   if (busy.length) add('One job each for the next map.', { show: 'jobs' });
   for (const p of busy) add(`${read(p.who)}. ${p.job.title}.${p.job.kept && p.job.here.n ? ` This map, ${number(p.job.here.hits)} of ${number(p.job.here.n)}.` : ''}`, { show: 'player', voice: p.voice });

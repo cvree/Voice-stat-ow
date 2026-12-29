@@ -7,6 +7,7 @@ import { findOffset } from '../site/room/grade.js';
 import { matchRoster } from '../site/room/import.js';
 import { parseLog } from '../site/room/log.js';
 import { buildWords } from '../site/room/words.js';
+import { jobsOf, keepCounts } from './player.mjs';
 import { lastMap } from './session.mjs';
 
 const REMEMBER = 10; // Maps the coach looks back over.
@@ -41,12 +42,22 @@ export function gameFor({ files, segments, from, to }) {
 
 const logFiles = (store, session) => store.logs(session).flatMap(p => { try { return [{ name: basename(p), text: readFileSync(p, 'utf8'), ended: (statSync(p).mtimeMs - Date.parse(session.startedAt)) / 1000 }]; } catch { return []; } });
 
+// Names change and two players can swap "Rook" and "Rook 2", so an earlier debrief is read with today's names, by who they are in Discord.
+function sameNames(report, then, now) {
+  if (!Array.isArray(report.players)) return report;
+  return { ...report, players: report.players.map(p => {
+    const user = then?.tracks.find(t => t.name === p.voice)?.userId;
+    // Someone who is not here now keeps a name that nobody here can have.
+    return { ...p, voice: user === undefined ? `\n${p.voice}` : now.tracks.find(t => t.userId === user)?.name ?? `\n${user}` };
+  }) };
+}
+
 // Earlier debriefs of the same team, oldest first. One Discord server is one team.
 export function pastFor(store, session, n) {
   const before = store.list().filter(s => s.guildId && s.guildId === session.guildId && s.id <= session.id).reverse()
     .flatMap(s => (s.maps || []).filter(m => s.id < session.id || m.n < n).map(m => ({ id: s.id, n: m.n })));
   const found = [];
-  while (before.length && found.length < REMEMBER) { const m = before.pop(), report = store.report(m.id, m.n); if (report) found.unshift(report); }
+  while (before.length && found.length < REMEMBER) { const m = before.pop(), report = store.report(m.id, m.n); if (report) found.unshift(sameNames(report, store.get(m.id), session)); }
   return found;
 }
 
@@ -54,11 +65,14 @@ export function pastFor(store, session, n) {
 export function coachMap(store, session, n) {
   const map = session.maps.find(m => m.n === n), segments = linesOf(store.map(session.id, n));
   store.dropReport(session.id, n);
-  if (!map || !segments.length) return null;
-  const report = coach({ segments, span: { from: map.from, to: map.to ?? Infinity }, game: gameFor({ files: logFiles(store, session), segments, from: map.from, to: map.to }), past: pastFor(store, session, n) });
+  if (!map) return null;
+  if (!segments.length) { keepCounts(store, session, n); return null; }
+  const input = { segments, span: { from: map.from, to: map.to ?? Infinity }, game: gameFor({ files: logFiles(store, session), segments, from: map.from, to: map.to }), full: map.full === true };
+  const report = coach({ ...input, past: pastFor(store, session, n), jobs: jobsOf(store, session, n) });
   // Talk after the last map is not a map.
-  if (map.to === null && n > 1 && report.fights.length < 2) return null;
+  if (map.to === null && n > 1 && report.fights.length < 2) { keepCounts(store, session, n); return null; }
   store.saveReport(session.id, n, report);
+  keepCounts(store, session, n, input, report);
   return report;
 }
 
@@ -116,7 +130,8 @@ export function debriefText(report, { n = 1, plain = s => s } = {}) {
   const jobs = [];
   for (const p of report.players.slice(0, 7)) {
     const name = `**${say(p.who, 24)}**`;
-    if (p.finished) jobs.push(`${name} done: ${say(p.finished.title, 50)}, ${p.finished.hits} of ${p.finished.n}`);
+    // Seven of ten can be one good evening, so this only says that the next job starts. The verdict is in /scrim me.
+    if (p.finished) jobs.push(`${name} ${say(p.finished.title, 50)}, ${p.finished.hits} of ${p.finished.n}. Time for the next job`);
     if (p.job) jobs.push(`${name} ${say(p.job.title, 50)}, ${p.job.hits} of ${p.job.n}`);
   }
   if (report.team?.job) jobs.push(`**Everyone** ${say(report.team.job.title, 60)}, ${report.team.job.hits} of ${report.team.job.n}`);

@@ -32,13 +32,13 @@ performance.now = () => real() + skipped * 1000;
 
 const member = i => ({ id: String(i), displayName: NAMES[i], voice: { channelId: 'voice', channel: room } });
 async function act(i, what, set) {
-  const said = [], button = typeof what === 'object';
+  const said = [], hidden = [], files = [], button = typeof what === 'object';
   const event = { user: { id: String(i) }, member: member(i), guildId: 'g', deferred: false, replied: false, inCachedGuild: () => true, isChatInputCommand: () => !button, isButton: () => button, commandName: 'scrim',
     options: { getSubcommand: () => what, getString: () => set }, customId: what.press, message: what.on,
-    deferReply: async () => { event.deferred = true; }, reply: async c => { event.replied = true; said.push(c.content); }, editReply: async c => { said.push(c.content ?? c); if (c.components) event.post = message(c); }, fetchReply: async () => event.post };
+    deferReply: async o => { event.deferred = true; hidden.push(Boolean(o?.flags)); }, reply: async c => { event.replied = true; hidden.push(Boolean(c.flags)); said.push(c.content); }, editReply: async c => { files.push(...c.files || []); said.push(c.content ?? c); if (c.components) event.post = message(c); }, fetchReply: async () => event.post };
   globalThis.fake.client.emit('interactionCreate', event);
   await until(() => said.length, `an answer to ${what.press || what}`);
-  return Object.assign(said, { post: event.post });
+  return Object.assign(said, { post: event.post, hidden, files });
 }
 async function until(test, what) { for (let i = 0; i < 400; i++) { const x = test(); if (x) return x; await new Promise(r => setTimeout(r, 10)); } throw new Error(`Waited for ${what}. Did: ${did.join(', ')}. Posts: ${posts.map(p => p.content).join(' | ')}`); }
 const store = () => new Store(folder);
@@ -48,6 +48,7 @@ const label = m => m?.components?.[0]?.components.map(c => c.label).join(), talk
 await import('../../bot.mjs');
 await until(() => globalThis.fake.client?.listenerCount('interactionCreate'), 'the bot');
 assert.match((await act(0, 'map'))[0], /Nothing is being recorded/);
+assert.match((await act(0, 'me'))[0], /Nothing here yet/);
 await act(0, 'start');
 const card = find(/Want your voice/);
 assert.equal(label(card), "Agree,Don't record me,Map over");
@@ -65,6 +66,15 @@ await until(() => did.at(-1) === 'mute', 'the coach to finish');
 assert.deepEqual(did, ['join muted', 'write map-1.json start cut', 'speak 1', 'unmute', 'play ogg/opus', 'mute']);
 assert.equal(label(first), 'Hear the coach');
 
+// Each player can ask for their own counts, and only for their own.
+const [me, other] = [await act(2, 'me'), await act(1, 'me')], file = said => JSON.parse(said.files[0].attachment);
+assert.match(me[0], /^\*\*Your objective: .+\*\*\nNothing counted yet\. 40 more chances, over at least 4 more evenings, until your starting number is set\./);
+assert.ok(me.hidden.every(Boolean) && me[0].includes('https://cvree.github.io/Voice-stat-ow/player/') && !posts.some(p => /Your objective/.test(p.content)));
+assert.deepEqual([file(me).format, file(me).player, file(me).maps.length, file(other).player], ['voice-stat-player', NAMES[2], 1, NAMES[1]]);
+assert.ok(file(me).maps[0].counts.answer.n > 0 && JSON.stringify(file(me)).includes(`"by":"${NAMES[0]}"`));
+const chances = file(me).maps[0].counts;
+assert.ok(chances.answer && file(await act(0, 'me')).maps[0].counts.answered, 'everyone on the call was recorded');
+
 // Pressing the button plays it, pressing it again stops it.
 did.length = 0; globalThis.fake.length = 5000;
 const hearId = first.components[0].components[0].custom_id;
@@ -77,6 +87,12 @@ globalThis.fake.length = 20;
 assert.ok(first.content.includes(`**${NAMES[0]}**`));
 await act(0, press('decline', card));
 assert.ok(!first.content.includes(`**${NAMES[0]}**`) && /I heard/.test(first.content));
+
+// Their words are gone from everyone's file. What the others did still counts.
+const without = await act(2, 'me');
+assert.ok(!JSON.stringify(file(without)).includes(`"by":"${NAMES[0]}"`));
+assert.deepEqual(file(without).maps[0].counts, chances);
+assert.match((await act(0, 'me'))[0], /Nothing here yet/);
 
 // Map 2, with voice off, then stop: only what is left is written.
 await act(1, 'voice', 'off'); did.length = 0;
@@ -124,5 +140,7 @@ assert.ok(store().list().every(s => s.id === recorded.id || !s.tracks.length));
 
 assert.match((await act(2, 'forget'))[0], /from 1 saved scrim\./);
 assert.ok(!first.content.includes(`**${NAMES[2]}**`));
+assert.match((await act(2, 'me'))[0], /Nothing here yet/);
+assert.equal(file(await act(4, 'me')).maps.length, 2);
 console.log('The whole evening worked.');
 process.exit(0);

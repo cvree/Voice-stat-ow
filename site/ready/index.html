@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#4a34a0">
+  <meta name="description" content="Your sleep and heart rate next to your calls. Kept on your own device.">
+  <!-- The browser enforces the promise on this page: it can talk to this site and to Google's health sign-in, and to nothing else. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; connect-src 'self' https://health.googleapis.com https://oauth2.googleapis.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Ready: Voice Stat</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/mark.svg">
+  <link rel="preload" href="../assets/barlow-condensed-800-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="ready.css">
+  <script type="module" src="../app.js"></script>
+  <script type="module" src="page.js"></script>
+</head>
+<body class="ready">
+<a class="skip" href="#connect">Skip to your watch</a>
+<header class="bar">
+  <a class="brand" href="../"><img src="../assets/mark.svg" width="34" height="34" alt=""><span>Voice Stat</span></a>
+  <nav aria-label="Main"><a href="../coach/">Coach</a><a href="../room/">Fight Room</a><a href="../pro/">Call It</a><a href="../automation/">Automation</a><a href="../docs/">Docs</a></nav>
+</header>
+<main id="main">
+  <div class="pretend" id="pretend" hidden><p>Made-up player, not you.</p><button type="button" id="stop-demo">Stop</button></div>
+  <section class="top" aria-labelledby="title">
+    <img class="zen" src="../assets/art/cut/zen.webp" width="760" height="559" alt="" fetchpriority="high">
+    <div class="front">
+      <p class="only" id="who">Only you see this</p>
+      <h1 id="title">Ready</h1>
+      <div id="intro"><p>Your sleep and heart rate, next to your calls. It stays on this device.</p>
+      <div class="starts"><button type="button" class="go" id="try"><span>Try it</span></button><a class="plain" href="#connect"><span>Use my watch</span></a></div></div>
+    </div>
+    <div class="nights" id="sleep" hidden></div>
+  </section>
+  <div id="view" hidden>
+    <section class="bed" id="bed" aria-labelledby="bed-title"></section>
+    <section class="usual" id="usual" aria-labelledby="usual-title"></section>
+    <section class="heart" id="heart" aria-labelledby="heart-title"></section>
+    <section class="habit" id="habit" aria-labelledby="habit-title"></section>
+    <section class="link" id="link" aria-labelledby="link-title"></section>
+  </div>
+  <section class="connect" id="connect" aria-labelledby="connect-title" tabindex="-1">
+    <h2 id="connect-title">Your watch</h2>
+    <p class="say" id="say" role="status"></p>
+    <div class="reading" id="reading" hidden><progress id="bar" max="1" value="0" aria-label="Reading your file"></progress><button type="button" class="plain" id="cancel"><span>Stop</span></button></div>
+    <div class="live" id="live" hidden></div>
+    <div class="ways">
+      <div class="way"><h3>Fitbit or Pixel Watch</h3><div id="fitbit"></div></div>
+      <div class="way"><h3>Apple Watch</h3><p>In the Health app, tap your picture, then Export All Health Data.</p><button type="button" class="go" id="apple"><span>Pick the file</span></button></div>
+      <div class="way"><h3>Heart rate strap</h3><p id="strap-note">Live, over Bluetooth. A watch that broadcasts works too.</p><button type="button" class="go" id="strap"><span>Find it</span></button></div>
+      <div class="way"><h3>Any other watch</h3><p>Type your nights into a table. <button type="button" class="text" id="blank">Get the empty table</button></p><button type="button" class="go" id="csv"><span>Pick the table</span></button></div>
+    </div>
+    <input type="file" id="apple-file" accept=".zip,.xml,application/zip,text/xml" hidden><input type="file" id="csv-file" accept=".csv,text/csv" hidden>
+    <div class="gone"><button type="button" class="plain" id="delete"><span>Delete all sleep and heart data</span></button></div>
+  </section>
+</main>
+<dialog id="ask" aria-labelledby="ask-title"><h2 id="ask-title"></h2><div id="ask-text"></div><div class="starts" id="ask-keys"></div></dialog>
+<noscript><p class="only">This page needs JavaScript.</p></noscript>
+<footer class="foot">
+  <nav aria-label="Footer"><a href="../docs/">Docs</a><a href="../docs/privacy.html">Privacy</a><a href="https://github.com/cvree/Voice-stat-ow" data-repository-link>Source code</a></nav>
+  <p>Voice Stat is a fan project. It is not affiliated with Blizzard. Overwatch and its art belong to Blizzard Entertainment.</p>
+</footer>
+</body>
+</html>

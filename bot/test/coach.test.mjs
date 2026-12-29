@@ -38,13 +38,13 @@ test('a map is cut out of a running recording, and the files hold everything up 
   time.now = 30; talk();
   assert.equal(rec.cut(), null); // Nobody plays a map in half a minute.
   time.now = 700; talk();
-  assert.deepEqual(rec.cut(), { n: 1, from: 0, to: 700 });
+  assert.deepEqual(rec.cut(), { n: 1, from: 0, to: 700, full: false });
   assert.equal(rec.live.get('0').track.ogg.lacing.length, 0);
   assert.equal(rec.cut(), null);
   time.now = 1500; talk();
-  assert.deepEqual(rec.cut(), { n: 2, from: 700, to: 1500 });
+  assert.deepEqual(rec.cut(), { n: 2, from: 700, to: 1500, full: false });
   rec.finish();
-  assert.deepEqual(store.get(id).maps, [{ n: 1, from: 0, to: 700 }, { n: 2, from: 700, to: 1500 }, { n: 3, from: 1500, to: null }]);
+  assert.deepEqual(store.get(id).maps, [{ n: 1, from: 0, to: 700, full: false }, { n: 2, from: 700, to: 1500, full: false }, { n: 3, from: 1500, to: null, full: false }]);
   assert.equal(store.get(id).guildId, 'team');
 });
 
@@ -227,6 +227,8 @@ test('the Discord debrief is short, safe and complete', () => {
   assert.ok(text.length < 1200);
   const long = 'x'.repeat(500), players = Array.from({ length: 20 }, () => ({ who: long, job: { title: long, hits: 1, n: 3 }, finished: null }));
   assert.ok(debriefText({ ...report, map: long, players, best: { fight: 1, quote: { who: long, text: long } }, fix: { fight: 2, text: long, say: long, ask: long } }).length < 1200);
+  const next = debriefText({ ...report, players: [{ who: 'rook', job: null, finished: { title: 'Say plan B', hits: 7, n: 10 } }] });
+  assert.ok(next.includes('**rook** Say plan B, 7 of 10. Time for the next job') && !/done|habit|proven/i.test(next));
   const plain = s => s.replace(/[*@]/g, '\\$&');
   assert.ok(debriefText({ ...report, players: [{ who: '**@everyone**', job: { title: 'x', hits: 1, n: 2 } }] }, { plain }).includes('**\\*\\*\\@everyone\\*\\***'));
   assert.match(debriefText({ ...report, fix: { fight: 2, text: 'x', say: 'y', ask: 'Who should call it?' } }), /Say this: “y”\nTalk about it: Who should call it\?/);

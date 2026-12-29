@@ -1,5 +1,6 @@
 // Each session is a folder: session.json, one .ogg per player, and comms.json once it is transcribed.
 // A map has its own map-N.json (what was said) and coach-N.json (the debrief), with coach-N.ogg if it was spoken.
+// counts-N.json holds each player's own counts by Discord id. The server never hands it out: only /scrim me does, to that player.
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
@@ -47,6 +48,17 @@ export class Store {
   saveMap(id, n, comms) { save(this.path(id, `map-${n}.json`), comms); }
   report(id, n) { return read(this.path(id, `coach-${n}.json`)); }
   saveReport(id, n, report) { save(this.path(id, `coach-${n}.json`), report); }
+  counts(id, n) { return read(this.path(id, `counts-${n}.json`)); }
+  saveCounts(id, n, counts) { save(this.path(id, `counts-${n}.json`), counts); }
+  // Takes one player's counts out of a map, and their words out of everyone else's. What the others did still counts.
+  dropCounts(id, n, userId, names) {
+    const all = this.counts(id, n);
+    if (!all) return;
+    delete all.users[userId];
+    const scrub = l => { if (names.includes(l.by)) l.text = l.by = null; if (l.to && names.includes(l.to.by)) delete l.to; };
+    for (const m of Object.values(all.users)) for (const l of Object.values(m.lines).flat()) scrub(l);
+    this.saveCounts(id, n, { ...all, left: true });
+  }
   // The debrief as sound, or null if it was not made or has been deleted.
   spoken(id, n) { const path = this.path(id, `coach-${n}.ogg`); return existsSync(path) ? path : null; }
   dropSpoken(id, n) { for (const end of ['ogg', 'times.json', 'part.ogg']) erase(this.path(id, `coach-${n}.${end}`)); }
@@ -97,10 +109,13 @@ export class Store {
         const said = this.map(session.id, n);
         if (said) this.saveMap(session.id, n, without(said));
         this.dropReport(session.id, n);
+        this.dropCounts(session.id, n, userId, mine);
       }
       const comms = this.transcript(session.id);
       if (comms) this.saveTranscript(session.id, without(comms));
     }
+    // Their answers are gone, so from now on nobody can say that no one answered.
+    if (mine.length) for (const m of session.maps || []) m.full = false;
     session.tracks = session.tracks.filter(t => t.userId !== userId);
     this.save(session);
     this.sweep(session);
