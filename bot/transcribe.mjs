@@ -1,12 +1,11 @@
-// Runs tools/transcribe.py on finished sessions, one at a time.
+// Runs the Python tools on finished recordings, one at a time.
 import { spawn } from 'node:child_process';
 import { constants, setPriority } from 'node:os';
 import { join } from 'node:path';
 
-export function transcribe({ python, root, folder, model, words, report = () => {}, log = console.log }) {
+function run(python, args, report, log) {
   return new Promise((done, fail) => {
-    const args = ['-u', join(root, 'tools', 'transcribe.py'), folder, '-o', join(folder, 'comms.json'), '--model', model, '--progress', `--words=${words}`];
-    const child = spawn(python, args, { env: { ...process.env, DISCORD_TOKEN: '', PYTHONIOENCODING: 'utf-8' }, windowsHide: true });
+    const child = spawn(python, ['-u', ...args], { env: { ...process.env, DISCORD_TOKEN: '', PYTHONIOENCODING: 'utf-8' }, windowsHide: true });
     // Below normal, so a game running at the same time keeps its frames.
     try { setPriority(child.pid, constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* It may have ended already. */ }
     let tail = '', part = '';
@@ -23,8 +22,19 @@ export function transcribe({ python, root, folder, model, words, report = () => 
       }
     });
     child.once('error', fail);
-    child.once('close', code => code === 0 ? done() : fail(new Error(tail.trim().split('\n').pop() || `Transcriber stopped with code ${code}`)));
+    child.once('close', code => code === 0 ? done() : fail(new Error(tail.trim().split('\n').pop() || `It stopped with code ${code}`)));
   });
+}
+
+// from and to: seconds into the recording, for one map. Without them the whole recording is written down.
+export function transcribe({ python, root, folder, out = 'comms.json', from = 0, to = null, model, words, report = () => {}, log = console.log }) {
+  const stretch = [...(from ? ['--from', String(from)] : []), ...(to === null ? [] : ['--to', String(to)])];
+  return run(python, [join(root, 'tools', 'transcribe.py'), folder, '-o', join(folder, out), '--model', model, '--progress', ...stretch, `--words=${words}`], report, log);
+}
+
+// Turns one map's debrief into sound: the coach's voice, with the players' own clips in between.
+export function speak({ python, root, folder, n, voice, models, report = () => {}, log = console.log }) {
+  return run(python, [join(root, 'tools', 'speak.py'), folder, '--script', join(folder, `coach-${n}.json`), '-o', join(folder, `coach-${n}.ogg`), '--voice', voice, '--models', models, '--progress'], report, log);
 }
 
 export function queue(work) {

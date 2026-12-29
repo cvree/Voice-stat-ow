@@ -24,7 +24,11 @@ These are operating principles, not a certification that the prototype enforces 
 
 Discord carries the voice call over the internet. Software installation and model downloads also need network access. The intended transcription and deterministic review run locally after setup. The optional Ollama path is intended for a loopback-only model, but its configuration and data bundle require their own review.
 
-The Call It page loads its video from Twitch when "Watch the broadcast" is on. "Say my plan out loud" is off until the visitor turns it on. It uses the browser's own speech recognition, and some browsers send that audio to their maker. Voice Stat never receives it.
+The Call It page loads its video from Twitch when "Watch the broadcast" is on. "Say my plan out loud" is off until the visitor turns it on. It uses the browser's own speech recognition, and some browsers send that audio to their maker. Voice Stat never receives it. The Say it button on the Coach page works the same way and only listens after you press it.
+
+## The coach
+
+After a map the Discord bot posts a debrief in the channel, with players' names and lines they said. In voice it can replay short clips. The notice says so before anyone presses Agree. If someone leaves the recording or types `/scrim forget`, each debrief they were in is made again without them, and the Discord message is changed. Screenshots and downloads are outside its reach, and a teammate's line that says their name can stay.
 
 The source’s model bundle removes some infrastructure identifiers, yet includes session details, names, notes, and evidence. It is not an anonymization guarantee. Keep it on the operator’s machine and inspect what is supplied before enabling it.
 

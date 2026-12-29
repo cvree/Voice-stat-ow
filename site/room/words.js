@@ -1,7 +1,7 @@
 // What players say, mapped to hero names as they appear in the log.
 // [log name, role, spoken names, ultimate names]. Newer heroes without a settled ult nickname use "<hero> ult".
 const TABLE = [
-  ['Ana', 'support', 'ana|anna', 'nano|nano boost'],
+  ['Ana', 'support', 'ana|anna|onna', 'nano|nano boost'],
   ['Anran', 'damage', 'anran', 'vermillion|vermilion'],
   ['Ashe', 'damage', 'ashe|ash', 'bob'],
   ['Baptiste', 'support', 'baptiste|bap|batiste', 'window|amp matrix'],
@@ -36,7 +36,7 @@ const TABLE = [
   ['Pharah', 'damage', 'pharah|farah|phara', 'barrage'],
   ['Ramattra', 'tank', 'ramattra|ram', 'annihilation'],
   ['Reaper', 'damage', 'reaper', 'blossom|death blossom'],
-  ['Reinhardt', 'tank', 'reinhardt|rein|rhine', 'shatter|earthshatter'],
+  ['Reinhardt', 'tank', 'reinhardt|rein|rhine|rain', 'shatter|earthshatter'],
   ['Roadhog', 'tank', 'roadhog|hog', 'whole hog'],
   ['Shion', 'damage', 'shion', 'satsuriku spree|satsuriku|spree'],
   ['Sierra', 'damage', 'sierra', 'trailblazer'],

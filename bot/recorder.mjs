@@ -26,6 +26,8 @@ export class Track {
     const second = samples => Math.round(100 * samples / RATE) / 100, from = second(this.ogg.samples - length), last = this.voice.at(-1);
     if (!last || from - last[1] > SAME_TALKING) this.voice.push([from, second(this.ogg.samples)]); else last[1] = second(this.ogg.samples);
   }
+  // Puts everything heard so far in the file, so a map can be read while the next one is recorded.
+  flush() { this.ogg.flush(); }
   close() { this.ogg.close(); }
 }
 

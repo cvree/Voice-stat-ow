@@ -28,5 +28,7 @@ export const config = {
   logFolder: logFolder(),
   model: process.env.MODEL || 'auto',
   words: process.env.TEAM_WORDS || '',
+  coach: !/^(no|false|0|off)$/i.test(process.env.COACH || ''),
+  coachVoice: process.env.COACH_VOICE || 'am_michael',
   port: Number(process.env.PORT || 4317)
 };

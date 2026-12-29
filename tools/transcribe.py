@@ -21,7 +21,7 @@ AUDIO = {".flac", ".wav", ".ogg", ".oga", ".opus", ".aac", ".m4a", ".mp3"}
 # Words Overwatch players say that a general speech model tends to miss.
 # Written with punctuation because the model copies the style: full stops are what separate one callout from the next.
 HOTWORDS = (
-    "They used nano. Genji has blade, 80%. Kiri, Lucio, Juno, Brig, Bap, Zen, Moira, Illari, Wuyang. "
+    "They used nano. Genji has blade, 80%. Start on Ana. When Rein swings, we go. Kiri, Lucio, Juno, Brig, Bap, Zen, Moira, Illari, Wuyang. "
     "Rein, Winston, Zarya, Sigma, Ram, Orisa, Hog, Mauga, Hazard, Doom, D.Va. Tracer, Cass, Sojourn, Ashe, Hanzo, Widow, "
     "Echo, Pharah, Reaper, Sombra, Vendetta, Venture, Freja, Mei, Torb. Beat, trans, shatter, grav, rally, kitsune, suzu, "
     "nade, lamp, window, pulse, visor, primal, flux, high noon, overclock, EMP. Okay, go in three."
@@ -163,17 +163,32 @@ def echoes(text, names):
     return len(said) > 2 and f" {' '.join(said)}" in f" {' '.join(bare(names))}"
 
 
-def lines_in(segment, names):
+def lines_in(segment, names, zero=0.0):
     for words in split_at_pauses(segment.words or []):
         text = "".join(w.word for w in words).strip()
         if text and not echoes(text, names):
-            yield {"start": round(words[0].start, 2), "end": round(words[-1].end, 2), "text": text}
+            yield {"start": round(zero + words[0].start, 2), "end": round(zero + words[-1].end, 2), "text": text}
 
 
-def write_down(model, tracks, language, names, report):
-    """Transcribe every track. The one furthest behind always goes next, so the scrim is written from its start
-    for the whole team instead of one player at a time."""
+def hear(path, start=0.0, stop=None):
+    """One track as sound, or just a stretch of it. Someone who never spoke has a file with nothing in it."""
+    import av
+    import numpy as np
     from faster_whisper.audio import decode_audio
+
+    try:
+        audio = decode_audio(str(path))
+    except (av.error.FFmpegError, IndexError):
+        return np.zeros(0, np.float32)
+    if start or stop is not None:
+        audio = audio[int(start * 16000):None if stop is None else int(stop * 16000)].copy()
+    return audio
+
+
+def write_down(model, tracks, language, names, report, start=0.0, stop=None):
+    """Transcribe every track. The one furthest behind always goes next, so the scrim is written from its start
+    for the whole team instead of one player at a time. With start and stop, only that stretch is written, and
+    every time is still a time in the whole recording."""
     from faster_whisper.vad import get_speech_timestamps
 
     voices = []
@@ -181,10 +196,10 @@ def write_down(model, tracks, language, names, report):
         if not path.exists():
             continue
         report("listen", who=name)
-        audio = decode_audio(str(path))
-        blocks = [[round(b["start"] / 16000, 2), round(b["end"] / 16000, 2)] for b in get_speech_timestamps(audio)]
-        report("voice", who=name, blocks=blocks, length=round(len(audio) / 16000, 2))
-        voice = {"name": name, "blocks": blocks, "at": 0.0, "lines": [], "segments": iter(())}
+        audio = hear(path, start, stop)
+        blocks = [[round(start + b["start"] / 16000, 2), round(start + b["end"] / 16000, 2)] for b in (get_speech_timestamps(audio) if len(audio) else [])]
+        report("voice", who=name, blocks=blocks, length=round(start + len(audio) / 16000, 2))
+        voice = {"name": name, "blocks": blocks, "at": start, "lines": [], "segments": iter(())}
         if blocks:
             # Nothing is transcribed yet. Each step of this iterator does the next piece.
             voice["segments"], _info = model.transcribe(
@@ -209,8 +224,8 @@ def write_down(model, tracks, language, names, report):
             waiting.remove(voice)
             voice["at"] = float("inf")
         else:
-            voice["at"] = max(voice["at"], segment.end)
-            for line in lines_in(segment, names):
+            voice["at"] = max(voice["at"], start + segment.end)
+            for line in lines_in(segment, names, start):
                 voice["lines"].append(line)
                 report("line", who=voice["name"], **line)
         done = sum(map(read, voices))
@@ -227,6 +242,8 @@ def main():
     parser.add_argument("--device", default="auto", choices=["auto", "cpu", "cuda"])
     parser.add_argument("--language", default="en")
     parser.add_argument("--words", default="", help="extra words your team uses, such as player names")
+    parser.add_argument("--from", dest="start", type=float, default=0.0, help="first second to write down")
+    parser.add_argument("--to", dest="stop", type=float, help="last second to write down")
     parser.add_argument("--progress", action="store_true", help="report every step as one JSON object per line")
     args = parser.parse_args()
     report = Report(args.progress)
@@ -252,7 +269,7 @@ def main():
             folder = fetch_model(name, report)
             report("model", name=name, state="load", device=device)
             model = WhisperModel(folder, device=device, compute_type="auto")
-            return name, write_down(model, tracks, args.language, args.words, report)
+            return name, write_down(model, tracks, args.language, args.words, report, max(0.0, args.start), args.stop)
 
         try:
             model_name, speakers = write()

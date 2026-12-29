@@ -11,6 +11,7 @@ export class Progress {
     this.model = null; this.turn = null; this.length = 0; this.percent = 0; this.logs = 0; this.error = '';
     this.gone = new Set(); // Names of people who took their voice back.
     this.watchers = new Set(); this.wakers = new Set();
+    this.kept = []; // Lines from maps that were written down earlier.
     this.since = now(); this.writingSince = null; this.timer = null;
   }
   person(name) {
@@ -34,6 +35,17 @@ export class Progress {
     this.changed(true);
   }
 
+  // Maps that were coached during the scrim are written already.
+  keep(lines) {
+    this.kept = lines;
+    this.lines = [...lines];
+    for (const p of this.people) p.lines = 0;
+    for (const l of lines) this.person(l.who).lines++;
+    for (const p of this.people) if (p.lines) Object.assign(p, { blocks: this.before(p.name), at: this.before(p.name).at(-1)[1], found: true });
+    this.changed(true);
+  }
+  before(name) { return this.kept.filter(l => l.who === name).map(l => [l.start, l.end]); }
+
   // One event from tools/transcribe.py --progress.
   apply(e) {
     const gone = this.gone.has(e.who);
@@ -41,7 +53,7 @@ export class Progress {
     if (e.type === 'model') { this.model = { name: e.name, state: e.state, done: e.done || 0, total: e.total || 0, device: e.device || this.model?.device || '' }; this.go('model'); }
     else if (e.type === 'listen') { this.turn = gone ? null : e.who; this.go('voices'); }
     else if (e.type === 'voice') {
-      Object.assign(this.person(e.who), { blocks: e.blocks, at: 0, found: true, finished: !e.blocks.length });
+      Object.assign(this.person(e.who), { blocks: [...this.before(e.who), ...e.blocks], at: this.before(e.who).at(-1)?.[1] || 0, found: true, finished: !e.blocks.length });
       this.length = Math.max(this.length, e.length);
       this.changed();
     }
@@ -59,8 +71,8 @@ export class Progress {
       this.changed();
     }
     else if (e.type === 'restart') {
-      this.lines = []; this.percent = 0; this.writingSince = null;
-      for (const p of this.people) Object.assign(p, { at: 0, lines: 0, found: false, finished: false });
+      this.lines = [...this.kept]; this.percent = 0; this.writingSince = null;
+      for (const p of this.people) Object.assign(p, { at: 0, lines: this.before(p.name).length, found: false, finished: false });
       this.send('all', this.all());
     }
   }
@@ -71,6 +83,7 @@ export class Progress {
     this.gone.add(name);
     this.people = this.people.filter(p => p.name !== name);
     this.lines = this.lines.filter(l => l.who !== name);
+    this.kept = this.kept.filter(l => l.who !== name);
     if (this.turn === name) this.turn = null;
     this.send('all', this.all());
   }
