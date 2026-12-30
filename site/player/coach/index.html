@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#0c1830">
+  <meta name="description" content="Give a player your code. They pick what you see.">
+  <meta property="og:title" content="See what your player shares.">
+  <meta property="og:description" content="Give a player your code. They pick what you see.">
+  <meta property="og:type" content="website">
+  <title>For your coach: Voice Stat</title>
+  <link rel="icon" type="image/svg+xml" href="../../assets/mark.svg">
+  <link rel="preload" href="../../assets/barlow-condensed-800-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../styles.css">
+  <link rel="stylesheet" href="../player.css">
+  <script type="module" src="page.js"></script>
+</head>
+<body class="me side">
+<a class="skip" href="#stage">Skip to your code</a>
+<header class="bar">
+  <a class="brand" href="../../"><img src="../../assets/mark.svg" width="34" height="34" alt=""><span>Voice Stat</span></a>
+  <nav aria-label="Main"><a href="../../player/">You</a><a href="../../coach/">Coach</a><a href="../../room/">Fight Room</a><a href="../../pro/">Call It</a><a href="../../automation/" class="wide">Automation</a><a href="../../docs/">Docs</a></nav>
+</header>
+<main id="main">
+  <section class="panel stage" id="stage" aria-labelledby="title">
+    <img class="hero" src="../../assets/art/cut/ana.webp" alt="" fetchpriority="high">
+    <div class="front">
+      <h1 id="title">Coach <span>a player</span></h1>
+      <p class="line">Send them your code. They pick what you see.</p>
+      <div class="key" id="key"></div>
+      <div class="ask" id="ask" hidden></div>
+      <p class="told" id="said" role="status"></p>
+      <input type="file" id="file" class="sr" accept=".json,application/json" tabindex="-1" aria-label="An update from a player">
+    </div>
+  </section>
+  <div id="view" hidden>
+    <section class="shared" aria-labelledby="shared-title"><div><h2 id="shared-title" tabindex="-1"></h2><p id="shared-made"></p></div><button type="button" class="plain" id="shut"><span>Close</span></button></section>
+    <section class="working" id="working" aria-labelledby="working-title"></section>
+    <div class="own" id="own">
+      <section class="panel ready" id="ready" aria-labelledby="ready-title"></section>
+      <section class="panel eyes" id="eyes" aria-labelledby="eyes-title"></section>
+    </div>
+    <section class="more comms" id="comms" aria-labelledby="comms-title"></section>
+    <section class="more play" id="play" aria-labelledby="play-title"></section>
+  </div>
+</main>
+<noscript><p class="none">This page needs JavaScript.</p></noscript>
+<footer class="foot">
+  <nav aria-label="Footer"><a href="../../docs/">Docs</a><a href="../../docs/privacy.html">Privacy</a><a href="https://github.com/cvree/Voice-stat-ow">Source code</a></nav>
+  <p>Voice Stat is a fan project. It is not affiliated with Blizzard. Overwatch and its art belong to Blizzard Entertainment.</p>
+</footer>
+</body>
+</html>

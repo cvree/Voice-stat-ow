@@ -89,5 +89,16 @@ h1,h2,h3,.go,.plain,.brand,.bar nav{font-family:var(--head);font-weight:800;font
 @media print{.bar,.foot,.docs-nav,.export-button,.reset-button{display:none}body{background:#fff}.doc-content :is(h1,h2,h3,p,li,td,th,a,strong,code){color:#111}.doc-content :is(pre,code){background:#eee}.docs-shell{display:block}.table-scroll{overflow:visible}}
 .starts{display:flex;flex-wrap:wrap;gap:12px}.starts .plain{width:100%;height:56px;font-size:28px}
 /* Phones: the name stacks beside the logo and the main pages stay in reach. Docs is in the footer of every page. */
-@media(max-width:599px){.bar{gap:8px;padding-inline:14px}.brand{gap:7px;font-size:17px;line-height:.92}.brand span{width:min-content;white-space:normal}.brand img{width:38px;height:38px}.bar nav{font-size:clamp(13px,4.15vw,19px);gap:0}.bar nav a{padding:0 clamp(3px,1.25vw,7px)}.bar nav a:last-child{display:none}}
+@media(max-width:599px){.bar{gap:8px;padding-inline:14px}.brand{gap:7px;font-size:17px;line-height:.92}.brand span{width:min-content;white-space:normal}.brand img{width:38px;height:38px}.bar nav{font-size:clamp(13px,4.15vw,19px);gap:0}.bar nav a{padding:0 clamp(3px,1.25vw,7px)}.bar nav :is(a:last-child,.wide){display:none}}
 @media(min-width:900px){.starts{gap:18px}.starts .plain{width:auto;height:72px;padding:0 36px;font-size:34px}}
+
+/* the eye tracker, on the front page */
+.look{position:relative;isolation:isolate;overflow:hidden;padding:300px var(--pad) 44px;background:linear-gradient(105deg,#2a1c4f 46%,#c96a12 46.2%)}
+.look::after{content:"";position:absolute;inset:120px 0 0;z-index:-1;background:linear-gradient(transparent,rgba(12,24,48,.95) 52%)}
+.look>img{position:absolute;z-index:-2;top:14px;left:50%;width:auto;height:380px;max-width:none;translate:-46% 0}
+.look h2{font-size:clamp(48px,14vw,84px);line-height:.9}.look h2 span{display:block;color:var(--orange)}.look p{max-width:27em;margin:14px 0 22px;font-size:18px}
+@media(min-width:900px){.look{padding-block:92px;padding-inline:max(var(--pad),calc(50vw - 640px))}.look>img{left:auto;right:max(20px,calc(50vw - 620px));translate:none;height:115%}.look::after{inset:0;background:linear-gradient(90deg,rgba(12,24,48,.82) 30%,transparent 66%)}}
+@media(max-width:359px){.bar nav a:has(+[aria-current=page]:nth-child(5)){display:none}}
+:not(pre)>code{overflow-wrap:anywhere}
+.look :is(.go,.plain){height:64px;font-size:28px}@media(max-width:599px){.look .starts a{width:100%}}
+.doc-content,.doc-body,article{overflow-wrap:anywhere}

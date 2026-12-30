@@ -5,6 +5,7 @@ import { EndBehaviorType, VoiceConnectionStatus, entersState, joinVoiceChannel }
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, Client, Events, GatewayIntentBits, MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
 import { coachAgain, coachMap, debriefText, joinMaps, linesOf, maySpeak, unwritten, writeMap } from './coach.mjs';
 import { config, python, root } from './config.mjs';
+import { fileOf, mapsOf, meText } from './player.mjs';
 import { Progress, keepPosted, recordingText, writingText } from './progress.mjs';
 import { coachPage, homeAddress, livePage, roomLink, serve } from './server.mjs';
 import { Recording } from './session.mjs';
@@ -28,7 +29,8 @@ const COMMAND = new SlashCommandBuilder().setName('scrim').setDescription('Recor
     .addStringOption(o => o.setName('set').setDescription('Off: it only speaks when someone presses the button').setRequired(true).addChoices({ name: 'on', value: 'on' }, { name: 'off', value: 'off' })))
   .addSubcommand(s => s.setName('name').setDescription('Set your Overwatch name so Fight Room knows you')
     .addStringOption(o => o.setName('name').setDescription('Your name in the game, without the numbers').setRequired(true).setMaxLength(32)))
-  .addSubcommand(s => s.setName('forget').setDescription('Delete your voice and your lines from every saved scrim'));
+  .addSubcommand(s => s.setName('me').setDescription('Your objective, your counts and your player file. Only you see it'))
+  .addSubcommand(s => s.setName('forget').setDescription('Delete your voice, your lines and your counts from every saved scrim'));
 
 const buttons = (disabled = false) => new ActionRowBuilder().addComponents(
   new ButtonBuilder().setCustomId('agree').setLabel('Agree').setStyle(ButtonStyle.Success).setDisabled(disabled),
@@ -45,7 +47,7 @@ function notice(recording, over = false) {
   if (over) return `Recording stopped. Recorded: ${names || 'nobody'}.`;
   return `**Want your voice in the scrim review?** Only people who press Agree are recorded.\n`
     + `The recording and transcript are kept on the computer running this bot. ${config.postTranscript ? 'The transcript is also posted in this channel. ' : ''}`
-    + (config.coach ? 'After each map the coach posts one job per player in this channel, with lines you said, and can replay short clips of you in the voice channel. It stays silent while you play. ' : '')
+    + (config.coach ? 'After each map the coach posts one job per player in this channel, with lines you said, and can replay short clips of you in the voice channel. It stays silent while you play. It also keeps counts for each player. Only that player can get theirs, with /scrim me. ' : '')
     + `Voice is deleted after ${config.keepAudioDays} days.\nPress "Don't record me" at any time and your recording is deleted.\n\nRecording: ${names || 'nobody yet'}${recording.session.maps.length ? `\nMaps done: ${recording.session.maps.length}` : ''}${recordingText(active.progress)}`;
 }
 const card = () => ({ content: notice(active.recording), components: [buttons()], ...quiet });
@@ -84,7 +86,7 @@ async function start(i) {
     if (!active) return;
     Object.assign(recording.session, { postTo: active.message.channelId, voiceId: channel.id });
     store.save(recording.session);
-    active.listening = setInterval(() => progress.hear(recording.heard(), recording.clock()), 500);
+    active.listening = setInterval(() => { recording.here(peopleIn(channel)); progress.hear(recording.heard(), recording.clock()); }, 500);
     active.unpost = keepPosted(progress, () => show(), () => recordingText(progress), 15_000);
     for (const id of peopleIn(channel)) active.asked.add(id);
     console.log(`Recording in ${channel.name}`);
@@ -130,7 +132,8 @@ const channelOf = async (session, channel) => channel ?? (session.postTo && awai
 const listenBack = (session, report) => job => transcribe({ ...job, report, python, root, model: config.model, words: [config.words, ...session.tracks.map(t => t.name)].join(' ').trim() });
 
 async function mapOver() {
-  const { recording, message } = active;
+  const { recording, message, channel } = active;
+  recording.here(peopleIn(channel));
   const map = recording.cut();
   if (!map) return null;
   await speaker.stop();
@@ -414,6 +417,12 @@ const commands = {
     store.setName(i.user.id, name);
     await reply(i, `Saved. You will show up as ${plain(name)} from the next recording.`);
   },
+  // Answers the person who typed it, about themselves. There is no way to ask for someone else.
+  async me(i) {
+    await i.deferReply({ flags: MessageFlags.Ephemeral });
+    const maps = mapsOf(store, i.guildId, i.user.id);
+    await i.editReply({ content: meText(maps), ...(maps.length && { files: [{ attachment: fileOf(nameOf(i.member), maps), name: 'voice-stat-player.json' }] }), ...quiet });
+  },
   async forget(i) {
     await i.deferReply({ flags: MessageFlags.Ephemeral });
     if (active?.recording.live.has(i.user.id)) await leaveOut(i.user.id, active.recording);
@@ -421,7 +430,7 @@ const commands = {
     for (const [id, progress] of live) for (const t of store.get(id)?.tracks || []) if (t.userId === i.user.id) progress.drop(t.name);
     const sessions = store.forget(i.user.id), count = sessions.length;
     await without(sessions);
-    await i.editReply(`Deleted your voice and lines from ${count} saved scrim${count === 1 ? '' : 's'}. Debriefs that named you were made again without you. Files already downloaded or posted in Discord are not affected.`);
+    await i.editReply(`Deleted your voice, lines and counts from ${count} saved scrim${count === 1 ? '' : 's'}. Debriefs that named you were made again without you. Files already downloaded or posted in Discord are not affected.`);
   }
 };
 

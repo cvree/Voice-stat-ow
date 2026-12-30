@@ -2,6 +2,7 @@
 import { rmSync } from 'node:fs';
 import { Track, listen } from './recorder.mjs';
 
+const SETTLE = 90; // Seconds.
 const SHORTEST = 60; // Seconds. Less than this is someone pressing twice, not a map.
 
 export class Recording {
@@ -12,6 +13,7 @@ export class Recording {
     this.clock = () => now() - zero;
     this.live = new Map();
     this.said = new Map();
+    this.everyone = null; // Has everyone on the call been recorded for the whole of this map? Null until someone has looked.
   }
   agree(userId, name) {
     this.said.set(userId, true);
@@ -36,6 +38,8 @@ export class Recording {
     this.live.delete(userId);
     this.store.dropTrack(this.session, userId);
   }
+  // Who is on the call now. At the start they get a moment to press Agree.
+  here(userIds) { if (this.clock() - (this.session.maps.at(-1)?.to || 0) > SETTLE && userIds.length) this.everyone = this.everyone !== false && userIds.every(id => this.live.has(id)); }
   answered(userId) { return this.said.has(userId); }
   // What has been heard so far, for the Live page.
   heard() { return this.session.tracks.map(t => ({ name: t.name, track: this.live.get(t.userId).track })); }
@@ -45,7 +49,8 @@ export class Recording {
     const to = Math.round(this.clock() * 100) / 100, from = this.session.maps.at(-1)?.to || 0;
     if (this.session.state !== 'recording' || to - from < SHORTEST) return null;
     for (const { track } of this.live.values()) track.flush();
-    const map = { n: this.session.maps.length + 1, from, to };
+    const map = { n: this.session.maps.length + 1, from, to, full: this.everyone === true };
+    this.everyone = null;
     this.session.maps.push(map);
     this.store.save(this.session);
     return map;
@@ -61,7 +66,7 @@ export class Recording {
     // Someone who agreed and never spoke has an empty file.
     for (const t of this.session.tracks.filter(t => !t.packets)) rmSync(this.store.path(this.session.id, t.file), { force: true });
     this.session.tracks = this.session.tracks.filter(t => t.packets);
-    lastMap(this.session);
+    lastMap(this.session).full ??= this.everyone === true;
     Object.assign(this.session, { state: 'recorded', endedAt: new Date().toISOString() });
     this.store.save(this.session);
     return this.session;

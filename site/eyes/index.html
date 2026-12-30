@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#0c1830">
+  <meta name="description" content="Your webcam shows where you look on the screen. Practise checking the kill feed, then see where your eyes went on a real map.">
+  <meta property="og:title" content="See where you look.">
+  <meta property="og:description" content="Your webcam shows where you look on the screen. The picture never leaves your computer.">
+  <meta property="og:type" content="website">
+  <title>Eyes: Voice Stat</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/mark.svg">
+  <link rel="preload" href="../assets/barlow-condensed-800-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="eyes.css">
+  <script type="module" src="../app.js"></script>
+  <script type="module" src="page.js"></script>
+</head>
+<body class="eyes">
+<div id="outside">
+<a class="skip" href="#title">Skip to content</a>
+<header class="bar">
+  <a class="brand" href="../"><img src="../assets/mark.svg" width="34" height="34" alt=""><span>Voice Stat</span></a>
+  <nav aria-label="Main"><a href="../player/">You</a><a href="../coach/">Coach</a><a href="../room/">Fight Room</a><a href="../pro/">Call It</a><a href="../automation/" class="wide">Automation</a><a href="../docs/">Docs</a></nav>
+</header>
+<main id="main">
+  <section class="open" aria-labelledby="title">
+    <div class="show" id="show">
+      <div class="screen" id="demo" role="img" aria-label="A made-up example: a glowing ring moves over a game screen and lights up what it rests on."></div>
+      <div class="beam" id="beam" aria-hidden="true"></div>
+      <img class="widow" id="widow" src="../assets/art/cut/widow.webp" width="442" height="560" alt="" fetchpriority="high">
+      <button type="button" class="hold" id="hold"><span>Pause</span></button>
+    </div>
+    <div class="say">
+      <p class="kicker" id="who">Only you see this</p>
+      <h1 id="title">See where <span>you look.</span></h1>
+      <p class="line">Your webcam becomes an eye tracker. The picture never leaves this computer.</p>
+      <div class="starts"><button type="button" class="go" id="start"><span>Turn on my eyes</span></button><button type="button" class="plain" id="dev-open" title="Backquote key"><span>Dev tools</span></button></div>
+      <p class="needs" id="needs">You need a computer with a webcam. This is what it looks like.</p>
+    </div>
+  </section>
+
+  <section class="yours" id="yours" aria-labelledby="yours-title" hidden>
+    <h2 id="yours-title">Your eyes so far</h2>
+    <div id="left-over"></div>
+    <div class="saved" id="saved"></div>
+  </section>
+
+  <section class="steps" aria-labelledby="steps-title">
+    <h2 id="steps-title" class="sr">What you can do</h2>
+    <article class="one"><img src="../assets/art/cut/tracer.webp" width="567" height="560" alt="" loading="lazy" decoding="async"><h3>Pop the dots</h3><p>Look at each one until it bursts. It takes about a minute.</p></article>
+    <article class="two"><img src="../assets/art/cut/hanzo.webp" width="455" height="560" alt="" loading="lazy" decoding="async"><h3>Watch yourself look</h3><p>A ring follows your eyes over the game screen.</p></article>
+    <article class="three"><img src="../assets/art/cut/lucio.webp" width="536" height="560" alt="" loading="lazy" decoding="async"><h3>Catch nine things</h3><p>Kills, ults and flanks show up. How many did you see?</p></article>
+    <article class="four"><img src="../assets/art/cut/sojourn.webp" width="537" height="560" alt="" loading="lazy" decoding="async"><h3>Record a map</h3><p>Play as usual. Then watch where your eyes went.</p></article>
+  </section>
+
+  <section class="limits" aria-labelledby="limits-title">
+    <h2 id="limits-title">Big areas only</h2>
+    <p>A webcam is off by a few centimetres. It can tell the kill feed from the fight. It cannot see which enemy you aimed at.</p>
+    <p class="new"><b>It is new.</b> Nobody has tried it beside Overwatch yet, so start with the practice fight.</p>
+  </section>
+</main>
+<noscript><p class="none">The eye tracker needs JavaScript.</p></noscript>
+<footer class="foot">
+  <nav aria-label="Footer"><a href="../docs/">Docs</a><a href="../docs/privacy.html">Privacy</a><a href="https://github.com/cvree/Voice-stat-ow" data-repository-link>Source code</a></nav>
+  <p>Voice Stat is a fan project. It is not affiliated with Blizzard. Overwatch and its art belong to Blizzard Entertainment.</p>
+</footer>
+</div>
+<div class="lab" id="lab" role="dialog" aria-modal="true" aria-label="Eye tracker" hidden>
+  <div id="view"></div>
+  <div class="top" id="top"><p class="sign" id="sign" role="status"></p><button type="button" class="plain" id="stop"><span>Stop</span></button><button type="button" class="plain" id="dev"><span>Dev tools</span></button></div>
+</div>
+</body>
+</html>

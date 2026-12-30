@@ -4,9 +4,23 @@ Voice Stat - OW’s intended use is voluntary post-scrim team learning. The publ
 
 ## Public website
 
-The review lab uses fictional fixtures. Coach notes and interpretations stay in JavaScript memory for that tab until reload or close. Export creates a file on the visitor’s device. The site uses no cookies, localStorage, analytics, fonts loaded from other sites, microphone permissions, or application API. Avoid typing private team details into a public sample demonstration.
+The review lab uses fictional fixtures. Coach notes and interpretations stay in JavaScript memory for that tab until reload or close. Export creates a file on the visitor’s device. Apart from [your page, Eyes and Ready](#your-page-eyes-and-ready), the site keeps nothing between visits. It uses no cookies, analytics, fonts loaded from other sites, microphone permissions, or application API. Avoid typing private team details into a public sample demonstration.
 
 GitHub or another host still serves the pages and handles request metadata. Website code cannot promise that its hosting provider keeps no access logs.
+
+## Your page, Eyes and Ready
+
+These three pages keep a player's data in the browser's own storage, on that device. Nothing is uploaded, and Voice Stat has no server that could receive it.
+
+- **What is kept:** counts and lines from the bot's file, eye results, and, if the player adds them, nights of sleep, resting heart rate, heart rate variability and heart rate.
+- **Who sees it:** only the player. A player can choose one coach and what that coach may see. It goes in a locked file that only the coach's browser can open. Taking it back stops new files, and cannot erase what was already opened.
+- **Webcam:** used only after the player presses the button. The picture is worked on inside the browser. During a map the film is written to private storage on the device, and it is deleted once the map is saved or thrown away. If the browser closes in the middle, the page offers the film again on the next visit.
+- **Game film:** made only when the player ticks it. It stays on the device until they delete it.
+- **Google Health (Fitbit, Pixel Watch):** when it is switched on, the page asks Google for read access to sleep and heart data only. The answer goes straight from Google to the player's browser. The sign-in is kept in memory for about an hour and is never stored. The data is never sold, never used for ads, and never used to choose a lineup.
+- **Delete:** each page has a delete button, and the player page can delete everything. Google access can also be ended at [myaccount.google.com/connections](https://myaccount.google.com/connections).
+- **Age:** sleep, heart and eye sharing are for players aged 18 or over.
+
+Browser storage is not locked with a password. Anyone who uses the same computer account can open the page.
 
 ## Proposed recording practice
 

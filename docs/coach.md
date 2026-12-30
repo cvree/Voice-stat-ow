@@ -17,7 +17,7 @@ Percentages are not on the list. Knowing that they have an ult, or are close to 
 
 ## One job each
 
-Each player gets one job, with the words that would do it. The coach counts the chances you had and the times you did it, for example 3 of 8. The next map checks the same job. After 7 of the last 10 it is a habit, and you get the next one.
+Each player gets one job, with the words that would do it. The coach counts the chances you had and the times you did it, for example 3 of 8. The next map checks the same job. After 7 of the last 10 it is time for the next one. [Your player page](player.md) checks if you really improved.
 
 | Job | A chance is | A hit is |
 | --- | --- | --- |

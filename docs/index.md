@@ -10,6 +10,7 @@ The public website makes that idea inspectable. The separate local analysis star
 | --- | --- |
 | Try the website or locate the separate application | [Getting started](getting-started.md) |
 | Review a scrim: plans, ult tracking and comms | [Fight Room](fight-room.md) |
+| See your own progress, eyes and sleep | [Your player page](player.md) |
 | See what teams in other games use | [Tools in other games](tool-landscape.md) |
 | Understand what exists and what is unverified | [Feature status](feature-status.md) |
 | Inspect components, storage, and clocks | [Architecture](architecture.md) |
@@ -25,7 +26,7 @@ The public website makes that idea inspectable. The separate local analysis star
 
 ## Three separate things
 
-**Website:** the public pages you are reading, a synthetic demo, and Fight Room, which reads files you choose inside your own browser tab. It runs no model, captures no microphone, and uploads nothing.
+**Website:** the public pages you are reading, a synthetic demo, and Fight Room, which reads files you choose inside your own browser tab. It uploads nothing. The [eye tracker](player.md) uses your webcam after you press its button, inside your browser.
 
 **Analysis starter:** Overwatch Comms Lab v0.3.0, recovered from the earlier project archive. Source exists for a recorder, local transcription, parsing, a dashboard, and exports. This website build does not establish that those components work together on the target machine today.
 

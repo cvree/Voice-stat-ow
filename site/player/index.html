@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#0c1830">
+  <meta name="description" content="One thing to get better at, counted on every map. Your own page, kept on your own device.">
+  <meta property="og:title" content="Get better at one thing.">
+  <meta property="og:description" content="One thing to get better at, counted on every map. Your own page, kept on your own device.">
+  <meta property="og:type" content="website">
+  <title>Your page: Voice Stat</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/mark.svg">
+  <link rel="preload" href="../assets/barlow-condensed-800-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="player.css">
+  <script type="module" src="../app.js"></script>
+  <script type="module" src="page.js"></script>
+</head>
+<body class="me">
+<a class="skip" href="#data">Skip to your data</a>
+<header class="bar">
+  <a class="brand" href="../"><img src="../assets/mark.svg" width="34" height="34" alt=""><span>Voice Stat</span></a>
+  <nav aria-label="Main"><a href="./" aria-current="page">You</a><a href="../coach/">Coach</a><a href="../room/">Fight Room</a><a href="../pro/">Call It</a><a href="../automation/" class="wide">Automation</a><a href="../docs/">Docs</a></nav>
+</header>
+<main id="main">
+  <div class="example" id="example" hidden><p><b>Made-up player.</b> None of this is saved.</p><button type="button" class="plain" id="leave"><span>Leave</span></button></div>
+  <section class="panel stage" id="stage" aria-labelledby="stage-title">
+    <img class="hero" id="stage-hero" src="../assets/art/cut/kiriko.webp" alt="" fetchpriority="high">
+    <div class="front" id="stage-front">
+      <h1 id="stage-title">Get better at <span>one thing</span></h1>
+      <p class="line">Your bot counts it on every map. This page shows if it is working.</p>
+    </div>
+  </section>
+  <div id="season" hidden>
+    <section class="panel proof" id="proof" tabindex="-1" aria-labelledby="proof-title"></section>
+    <section class="tops" id="tops" aria-labelledby="tops-title"></section>
+    <section class="more comms" id="comms" aria-labelledby="comms-title"></section>
+    <section class="more play" id="play" aria-labelledby="play-title"></section>
+  </div>
+  <div class="own" id="own">
+    <section class="panel ready" id="ready" aria-labelledby="ready-title"></section>
+    <section class="panel eyes" id="eyes" aria-labelledby="eyes-title"></section>
+  </div>
+  <section class="with" id="share" aria-labelledby="share-title">
+    <h2 id="share-title">Share with one coach</h2>
+    <div id="share-body"></div>
+    <div class="ask" id="share-ask" hidden></div>
+    <p class="told" id="share-said" role="status"></p>
+  </section>
+  <section class="data" id="data" aria-labelledby="data-title">
+    <h2 id="data-title">Your maps</h2>
+    <p id="kept">Type <b>/scrim me</b> in Discord. The bot sends you a file. Open it here.</p>
+    <label class="drop" id="drop"><input type="file" id="file" class="sr" accept=".json,application/json"><b>Open my file</b><span>or drop it here</span></label>
+    <p class="told" id="said" role="status"></p>
+    <div class="ask" id="ask" hidden></div>
+    <div class="tools" id="tools">
+      <button type="button" class="plain" id="try"><span>Try a made-up player</span></button>
+      <button type="button" class="plain" id="save" hidden><span>Save a copy</span></button>
+      <button type="button" class="plain danger" id="wipe" hidden><span>Delete everything</span></button>
+    </div>
+    <p class="quiet">It stays in this browser, on this device. Nothing is uploaded.</p>
+  </section>
+</main>
+<dialog class="sheet" id="sheet" aria-labelledby="sheet-title">
+  <div class="top"><h2 id="sheet-title" tabindex="-1"></h2><button type="button" class="plain" id="shut"><span>Close</span></button></div>
+  <p id="sheet-rule"></p>
+  <div class="switch" id="sheet-switch" role="group" aria-label="Show"></div>
+  <div id="sheet-list"></div>
+</dialog>
+<noscript><p class="none">This page needs JavaScript.</p></noscript>
+<footer class="foot">
+  <nav aria-label="Footer"><a href="../docs/">Docs</a><a href="../docs/privacy.html">Privacy</a><a href="https://github.com/cvree/Voice-stat-ow" data-repository-link>Source code</a></nav>
+  <p>Voice Stat is a fan project. It is not affiliated with Blizzard. Overwatch and its art belong to Blizzard Entertainment.</p>
+</footer>
+</body>
+</html>
