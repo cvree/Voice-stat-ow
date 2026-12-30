@@ -18,6 +18,7 @@ Fight Room has four parts: Watch, Ults, Team and Your scrim. The [guide](fight-r
 | Webcam eye tracker | One computer-made face, still pictures and a fake camera in Chromium | Any real person, glasses, a full map, running beside Overwatch, Firefox, Safari |
 | Sleep and heart | Made-up files, a stand-in for Google and for a strap | A real Fitbit account, Apple export or strap |
 | Sharing with a coach | Two separate Chromium browsers | Real people |
+| Fight Odds | Learned from 4,096 real scrim maps and checked on 197 scrims it had not seen. 12 tests | Your own scrims: whether working on a low number wins you more |
 | Discord bot | Generated voices through the recorder, transcriber and Fight Room; the commands against a stand-in for Discord | A real Discord call, real players, an NVIDIA card |
 
 ## Available in this website

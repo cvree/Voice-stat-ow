@@ -8,9 +8,9 @@ Fight Room plays your scrim fights back with the comms on screen. It joins a Scr
 
 | Part | What you see |
 | --- | --- |
-| Watch | One fight at a time, played back. Both teams' ult charge, the kill feed, each line as it was said, the fight plan filling in, whether the plan was followed, and what decided it: the first death, damage taken and ults used |
+| Watch | One fight at a time, played back, with your [win chance](odds.md) drawn as it goes. Both teams' ult charge, the kill feed, each line as it was said, the fight plan filling in, whether the plan was followed, and what decided it: the first death, damage taken and ults used |
 | Ults | How many ult calls each tracker got right, a game where you guess the charge against them, every call they made, and the enemy ults nobody warned about |
-| Team | A card for each player, who dies first and how often you win from there, who takes the damage, how many plans were called, followed and won, what the team talks about, and a few fights to talk over |
+| Team | A card for each player, the kills that cost you most and what was said before them, your numbers next to real scrims, who dies first and how often you win from there, who takes the damage, how many plans were called, followed and won, what the team talks about, and a few fights to talk over |
 | Your scrim | Add your log and transcript, match speakers to players, and set the timing |
 
 Tap any line or call to see what was said and why it was marked that way. If it was not a real call, take it out of the count.

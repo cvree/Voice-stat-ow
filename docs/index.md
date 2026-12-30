@@ -10,6 +10,7 @@ The public website makes that idea inspectable. The separate local analysis star
 | --- | --- |
 | Try the website or locate the separate application | [Getting started](getting-started.md) |
 | Review a scrim: plans, ult tracking and comms | [Fight Room](fight-room.md) |
+| See how often a fight is won from here, and where your team stands | [Fight Odds](odds.md) |
 | See your own progress, eyes and sleep | [Your player page](player.md) |
 | See what teams in other games use | [Tools in other games](tool-landscape.md) |
 | Understand what exists and what is unverified | [Feature status](feature-status.md) |

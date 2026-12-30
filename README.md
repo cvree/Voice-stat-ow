@@ -45,6 +45,7 @@ The [Discord bot](docs/discord-bot.md) makes the transcript for you. Without it,
 | `site/eyes/` | The webcam eye tracker and its dev tools |
 | `site/ready/` | Sleep and heart, from a watch or a strap |
 | `site/room/` | Fight Room |
+| `site/odds/` | Fight Odds: win chance and team numbers, learned from Parsertime's open dataset |
 | `site/automation/` | What the Discord bot does, and how to set it up |
 | `site/live/` | Live transcript: every voice and line while the bot records and writes |
 | `bot/` | Discord bot: records with consent, transcribes, opens Fight Room |
@@ -75,6 +76,7 @@ A push to `main` runs the checks and deploys to https://cvree.github.io/Voice-st
 - [The coach](docs/coach.md)
 - [Your player page](docs/player.md)
 - [Fight Room guide](docs/fight-room.md)
+- [Fight Odds, and how good it is](docs/odds.md)
 - [Getting started: website vs application](docs/getting-started.md)
 - [Architecture and trust boundaries](docs/architecture.md)
 - [Hardware, disk, and costs](docs/hardware.md)

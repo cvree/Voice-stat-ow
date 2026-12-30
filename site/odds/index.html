@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0c1830">
+  <meta name="description" content="Who wins this fight? Set who is lost and who has ult, and see how often teams won it in 65,741 real scrim fights.">
+  <title>Fight Odds — Voice Stat - OW</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/mark.svg">
+  <link rel="preload" href="../assets/barlow-condensed-800-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../room/room.css">
+  <link rel="stylesheet" href="odds.css">
+  <script type="module" src="page.js"></script>
+</head>
+<body>
+<a class="skip" href="#view">Skip to content</a>
+<header class="top">
+  <a class="home" href="../" aria-label="Voice Stat - OW home"><img src="../assets/mark.svg" width="30" height="30" alt=""></a>
+  <p class="match name">Fight Odds</p>
+  <button type="button" class="mute" id="sound" data-act="sound" aria-pressed="false" aria-label="Sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l6 5V4L7 9z"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/><path class="off" d="M16 9l6 6m0-6l-6 6"/></svg></button>
+</header>
+<main id="view" tabindex="-1"><noscript><p class="empty">Fight Odds needs JavaScript.</p></noscript></main>
+<nav id="nav" class="nav" aria-label="Sections"></nav>
+<span id="game" hidden></span>
+<p id="live" class="quiet" role="status"></p>
+<input id="files" type="file" multiple hidden accept=".txt,.log,text/plain" aria-label="ScrimTime logs">
+</body>
+</html>

@@ -25,6 +25,11 @@ export function buildCharge(log) {
     return c;
   };
   for (const e of log.events) {
+    // Ults do not carry over into the next round, so everyone starts again.
+    if (e.type === 'round_start' && e.t > 0) {
+      for (const [player, c] of [...open]) { c.end ??= e.t; begin({ player, team: c.team, hero: c.hero, t: e.t }, false); }
+      continue;
+    }
     const c = open.get(e.player);
     // A copied hero's ult is not this player's own charge, but Echo's own Duplicate ends on the copied hero's name.
     if (e.copied && !(e.type === 'ultimate_end' && e.hero === c?.hero && c.used !== null)) continue;

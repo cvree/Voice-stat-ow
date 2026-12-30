@@ -63,10 +63,8 @@ export function demoLog(ults = ULTS) {
     });
   }
   for (const [t, a, b, ability] of KILLS) push(t, 'kill', ...who(a), ...who(b), ability, 60, 0, 0);
-  for (const [t, round, team] of [[55, 1, US], [112, 1, THEM], [165, 1, US], [215, 1, THEM], [257, 1, US], [316, 2, THEM], [370, 2, US], [424, 2, THEM]]) push(t, 'objective_captured', round, team, 0, 0, 0, 0);
-  push(ROUND_TWO - .5, 'round_end', 1, US, 1, 0, 0);
-  push(ROUND_TWO, 'round_start', 2, 0, 1, 0, 1);
-  push(476, 'match_end', 2, 2, 0);
+  for (const [t, round, team] of [[55, 1, US], [112, 1, THEM], [165, 1, US], [215, 1, THEM], [257, 1, US], [316, 1, THEM], [370, 1, US], [424, 1, THEM]]) push(t, 'objective_captured', round, team, 0, 0, 0, 0);
+  push(476, 'match_end', 1, 2, 0);
   return rows.map((r, i) => ({ ...r, i })).sort((a, b) => a.t - b.t || a.i - b.i).map(r => `${stampOf(wallOf(r.t))} ,${r.line}`).join('\n') + '\n';
 }
 
@@ -125,7 +123,7 @@ const LINES = [
   [247.4, 'Bell', 1, 'Beat, beat in.'],
   [248, 'Rook', .9, 'Genji one.'],
   [251, 'Quill', 1, 'Rein, Rein.'],
-  [266, 'Bell', 3, 'Round two. Nano\'s up, they don\'t have blade.'],
+  [266, 'Bell', 3, 'Next fight. Nano\'s up, they don\'t have blade.'],
   [272, 'Bell', 2.4, 'High noon\'s up, shatter is seventy.'],
   [277, 'Rook', 2, 'I have primal.'],
   [281, 'Rook', 3, 'They have more ults. Save primal, we just poke this one.'],
