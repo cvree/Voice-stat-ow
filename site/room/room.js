@@ -9,6 +9,10 @@ import { fightScript, pace, board, rounds, breakdown, awards } from './play.js';
 import { factors, mapFactors } from './factors.js';
 import { face, cut, mapArt } from './art.js';
 import { sound } from './sound.js';
+import { chanceAt, numbers, addUp } from '../odds/odds.js';
+import { WEIGHTS } from '../odds/model.js';
+import { mapTurns } from '../odds/turns.js';
+import { rows, first as firstJob, barsView, source } from '../odds/bars.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -20,7 +24,7 @@ const TABS = [['watch', 'Watch'], ['ults', 'Ults'], ['team', 'Team'], ['setup', 
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const app = { tab: 'watch', fight: 1, who: null, maps: [], map: 0, segments: [], slang: '', demo: true, habit: '', audio: new Map(), error: '', files: [], scrims: [], scrim: null };
-let R = null, P = null, game = null, speed = 1;
+let R = null, P = null, T = null, game = null, speed = 1;
 
 /* ---------- Loading and grading ---------- */
 function loadDemo() {
@@ -62,6 +66,7 @@ function settle({ sync = true } = {}) {
 function compute() {
   const map = app.maps[app.map];
   R = map ? review({ log: map.log, charge: map.charge, words: wordsFor(map.log), segments: app.segments, roster: map.roster, team: map.team, offset: map.offset, edits: map.edits }) : null;
+  T = R ? mapTurns(R, map.log, WEIGHTS) : null;
   if (R && !R.fights.some(f => f.number === app.fight)) app.fight = 1;
 }
 const now = () => app.maps[app.map];
@@ -102,6 +107,7 @@ function watchView() {
   <div class="feed" id="feed" role="log" aria-live="off" tabindex="0" aria-label="Fight ${f.number}, line by line"></div>
   <aside class="kills" id="kills" aria-hidden="true"></aside>
   <div class="deck">
+    <div class="odds-line" id="odds" role="img"><b></b><svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path class="mid" d="M0 20H100"/><path class="run"/></svg></div>
     <div class="fights" role="group" aria-label="Fights">${R.fights.map(x => `<button type="button" data-act="fight" data-fight="${x.number}" class="${x.won === null ? 'even' : x.won ? 'won' : 'lost'}" aria-pressed="${x.number === app.fight}" aria-label="Fight ${x.number}, ${x.won === null ? 'even' : x.won ? 'won' : 'lost'}"><span>${x.number}</span></button>`).join('')}</div>
     <div class="play"><button type="button" class="go round" id="toggle" data-act="toggle" aria-label="Play"></button><input type="range" id="scrub" min="0" max="1000" step="10" value="0" aria-label="Position in the fight"><time id="clock"></time><button type="button" class="speed" data-act="speed" aria-label="Playback speed">${speed}×</button></div>
   </div>`;
@@ -110,9 +116,24 @@ function watchView() {
 function openFight(p = 0) {
   const { log } = now(), script = fightScript(R, log, app.fight);
   P = { ...script, pace: pace(script, app.audio.size > 0), p, on: false, shown: -1, drawn: 0, last: 0 };
+  P.odds = oddsPath(P, log);
   for (const i of P.items) if (i.kind === 'ult' && cut(i.hero)) new Image().src = cut(i.hero);
   seek(still && !p ? P.pace.length : p);
   if (!still && !p) start();
+}
+// The win chance over the whole fight, once. Playback shows only the part already played.
+function oddsPath(P, log) {
+  const m = T.all.find(x => x.number === app.fight)?.m, n = 160;
+  return Array.from({ length: n + 1 }, (_, i) => m ? chanceAt(m, log.clock.toGame(P.pace.at(P.pace.length * i / n)), WEIGHTS) : null);
+}
+function drawOdds() {
+  const n = P.odds.length - 1, i = Math.round(n * P.p / P.pace.length), v = P.odds[i], pts = P.odds.slice(0, i + 1).map((c, k) => c === null ? null : [100 * k / n, 38 - 36 * c]).filter(Boolean);
+  const text = v === null ? '–' : `${Math.round(100 * v)}%`, box = $('odds');
+  if (box.dataset.at === `${i}|${text}`) return;
+  box.dataset.at = `${i}|${text}`;
+  box.className = `odds-line${v === null ? '' : v >= .5 ? ' us' : ' them'}`;
+  box.setAttribute('aria-label', v === null ? 'Win chance: not started' : `Win chance: ${text}`);
+  box.firstElementChild.textContent = text; box.querySelector('.run').setAttribute('d', pts.length ? `M${pts.map(p => p.map(x => x.toFixed(1)).join(' ')).join('L')}` : '');
 }
 function start() {
   if (!P) return;
@@ -192,6 +213,7 @@ function draw() {
     if (P.on && P.ups && ups.some(n => !P.ups.includes(n))) sound.play('ready');
     P.ups = ups;
   }
+  drawOdds();
   const done = 100 * P.p / P.pace.length;
   $('scrub').value = 10 * done; $('scrub').style.setProperty('--at', `${done}%`); $('scrub').setAttribute('aria-valuetext', time(at)); $('clock').textContent = time(at);
 }
@@ -224,12 +246,22 @@ function why(f) {
     ${x.damage ? `<h3>Damage taken</h3><div class="taken">${bars(x.damage.ours, 'us')}${bars(x.damage.theirs, 'them')}</div>` : ''}
     <p class="spent"><span>Ults used <b class="us">${x.ults.ours}</b><b class="them">${x.ults.theirs}</b></span>${held.length ? `<span>Died with ult ready <b>${held.map(h => esc(h.hero)).join(', ')}</b></span>` : ''}</p>`;
 }
+const percent = v => `${Math.round(100 * v)}%`;
+const talked = x => !app.segments.length ? '' : x.lines.length ? `Just before: “${esc(x.lines.at(-1).text)}”` : x.silent === null ? 'Nobody had said a word yet.' : `Nobody had spoken for ${Math.round(x.silent)} seconds.`;
+// The kill that moved the odds most, what was said before it, and how a lost fight was left.
+function turning(f) {
+  const x = T.all.find(t => t.number === f.number), k = f.won === false ? x?.worst : f.won ? x?.best : null, g = x?.gone;
+  if (!k) return '';
+  const after = !g ? '' : `<p>Two down for good at ${time(g.at)}. ${!app.segments.length ? '' : !g.call ? 'Nobody called reset. ' : g.after < 0 ? 'Reset was already called. ' : `Reset called ${g.after < 1 ? 'right away' : `${Math.round(g.after)}s later`}. `}${g.deaths || g.ults ? `After that: ${[g.deaths && `${g.deaths} more died`, g.ults && `${g.ults} ${g.ults === 1 ? 'ult' : 'ults'} used`].filter(Boolean).join(', ')}.` : 'Nobody else died.'}</p>`;
+  return `<h3>Turning point</h3><div class="turn"><p class="jump"><span>${percent(k.chance - k.swing)}</span><i aria-hidden="true">→</i><b class="${k.swing < 0 ? 'them' : 'us'}">${percent(k.chance)}</b><small>win chance when ${k.side === 0 ? 'our' : 'their'} ${esc(k.hero)} died</small></p><p>${talked(k)}</p>${after}</div>`;
+}
 function finish(fresh) {
   const { fight: f, plan: p } = P, next = R.fights.find(x => x.number === f.number + 1), missing = p.steps.filter(s => !s.done), comms = app.segments.length > 0;
   const line = !comms ? `We lost ${f.ourDeaths}. They lost ${f.theirDeaths}.` : !p.planned ? 'Nobody called a plan.' : p.followed === null ? `${p.caller} called a plan.` : !p.followed ? `${p.caller} called it. We didn't do it.` : f.won ? `${p.caller}'s plan worked.` : `We followed ${p.caller}'s plan and still lost.`;
   score(f.number);
   $('feed').insertAdjacentHTML('beforeend', `<section class="end ${f.won === null ? 'even' : f.won ? 'won' : 'lost'}${fresh ? ' fresh' : ''}">${art(star()).replace('loading="lazy"', '')}<h2>${f.won === null ? 'Draw' : f.won ? 'Victory' : 'Defeat'}</h2><p class="line">${esc(line)}</p>
     ${why(f)}
+    ${turning(f)}
     ${p.jobs.length ? '<h3>The plan</h3>' : ''}${p.jobs.length ? `<ul>${p.jobs.map(j => `<li class="${j.done === null ? 'na' : j.done ? 'yes' : 'no'}"><b>${j.done === null ? '–' : j.done ? '✓' : '✕'}</b><span>${esc(j.label)}<small>${esc(j.note)}</small></span></li>`).join('')}</ul>` : ''}
     ${!comms ? '' : missing.length ? `<p class="missing"><b>Never said</b> ${missing.map(s => `<span>${s.label}</span>`).join('')}</p>` : '<p class="missing"><b>Every step was said.</b></p>'}
     <div class="row">${next ? `<button type="button" class="go" data-act="fight" data-fight="${next.number}"><span>Next fight</span></button>` : '<button type="button" class="go" data-act="tab" data-tab="ults"><span>See the ults</span></button>'}<button type="button" class="plain" data-act="again"><span>Again</span></button></div></section>`);
@@ -306,7 +338,7 @@ function sweep(truth, won) {
 /* ---------- Team ---------- */
 function teamView() {
   const { people } = R.comms;
-  if (!people.length) return `${firsts()}<p class="empty">${app.segments.length ? 'No voice lines land on this map. Check the timing in Your scrim.' : 'Add your voice transcript to see who called what.'}</p>`;
+  if (!people.length) return `${firsts()}${costly()}${besides()}<p class="empty">${app.segments.length ? 'No voice lines land on this map. Check the timing in Your scrim.' : 'Add your voice transcript to see who called what.'}</p>`;
   const planned = R.plans.filter(p => p.planned), judged = planned.filter(p => p.followed !== null), kept = judged.filter(p => p.followed), title = awards(R);
   const bars = breakdown(R.calls).filter(k => k.n).sort((a, b) => (a.id === 'other') - (b.id === 'other') || b.n - a.n), top = Math.max(...bars.map(b => b.share));
   const chip = f => { const p = R.plans.find(x => x.fight === f.number); return `<button type="button" data-act="open" data-fight="${f.number}" class="${f.won === null ? 'even' : f.won ? 'won' : 'lost'}" aria-label="Fight ${f.number}, ${f.won === null ? 'even' : f.won ? 'won' : 'lost'}, ${!p.planned ? 'no plan' : p.followed ? 'plan followed' : p.followed === null ? 'plan called' : 'plan not followed'}"><b>${f.number}</b><i>${!p.planned ? '' : p.followed ? '✓' : p.followed === null ? '–' : '✕'}</i></button>`; };
@@ -316,10 +348,21 @@ function teamView() {
   };
   return `<section class="cards" aria-label="Players" tabindex="0">${people.map(card).join('')}</section>
   ${firsts()}
+  ${costly()}
   <div class="pair"><section class="plans"><h2>${kept.length ? `Won ${kept.filter(p => p.won).length} of ${kept.length} when we followed the plan` : 'No plan was followed'}</h2><div class="chips">${R.fights.map(chip).join('')}</div><p class="key"><span class="won">Won</span><span class="lost">Lost</span><span>✓ Followed</span><span>✕ Not followed</span></p><p class="hint">${planned.length} of ${R.plans.length} fights had a plan. We followed ${kept.length}${judged.length < planned.length ? ` of the ${judged.length} that could be checked` : ''}.</p></section>
   <section><h2>What we talk about</h2><ul class="bars">${bars.map(b => `<li><span>${b.label}</span><i style="--w:${b.share / top}"></i><b>${Math.round(100 * b.share)}%</b></li>`).join('')}</ul></section></div>
   ${R.debrief.length ? `<section><h2>Talk about these</h2><div class="talk">${R.debrief.map(d => `<button type="button" data-act="open" data-fight="${d.fight}" class="${d.good ? 'good' : ''}"><i>${d.fight}</i><span><b>${esc(d.title)}</b><small>${esc(d.ask)}</small></span></button>`).join('')}</div>
-  <label class="habit">One thing for next scrim<input type="text" maxlength="200" data-change="habit" value="${esc(app.habit)}" placeholder="Say their ults before every fight"></label><button type="button" class="go" data-act="copy"><span>Copy for Discord</span></button></section>` : ''}`;
+  <label class="habit">One thing for next scrim<input type="text" maxlength="200" data-change="habit" value="${esc(app.habit)}" placeholder="Say their ults before every fight"></label><button type="button" class="go" data-act="copy"><span>Copy for Discord</span></button></section>` : ''}
+  ${besides()}`;
+}
+function costly() {
+  if (!T.costly.length) return '';
+  const g = T.gone, talk = app.segments.length > 0;
+  return `<section><h2>The kills that cost us most</h2><p class="hint">${g.fights ? `${talk ? `We called reset in ${g.called} of ${g.fights} lost fights. ` : ''}${g.deaths} more died after the fight was gone.` : 'We never fell two down for good.'}</p><div class="talk">${T.costly.map(x => `<button type="button" data-act="open" data-fight="${x.number}"><i class="drop-by">−${Math.round(-100 * x.worst.swing)}</i><span><b>Fight ${x.number}: ${esc(x.worst.hero)} died</b><small>${percent(x.worst.chance - x.worst.swing)} to ${percent(x.worst.chance)}. ${talked(x.worst)}</small></span></button>`).join('')}</div></section>`;
+}
+function besides() {
+  const list = rows(addUp([numbers(now().log, R.team)]), 1), job = firstJob(list);
+  return `<section><h2>Next to real scrims</h2><p class="hint">Compared with ${source}. ${job ? `Lowest here: <b>${job.title}</b>. ${job.todo} ` : ''}One map is little to go on.</p>${barsView(list)}<p class="hint more-maps"><a href="../odds/#team">Add more maps for a better read</a></p></section>`;
 }
 function firsts() {
   const { log, charge } = now(), m = mapFactors(log, charge, R.team), top = Math.max(1, ...(m.taken || []).map(p => p.taken)), sum = (m.taken || []).reduce((n, p) => n + p.taken, 0) || 1;
@@ -333,6 +376,7 @@ function summary() {
   a.push(`**${log.map}: ${R.team} vs ${R.foe}**${app.demo ? ' (made-up demo scrim)' : ''}`, `Fights won: ${R.fights.filter(f => f.won).length} of ${R.fights.length}`,
     `Plan called: ${planned.length} of ${R.plans.length} fights. Followed: ${judged.filter(p => p.followed).length} of ${judged.length}.`, `Enemy ults called ahead: ${R.ults.uses.filter(u => u.warned).length} of ${R.ults.uses.length}`);
   a.push(`First deaths: won ${m.weDied.won} of ${m.weDied.fights} when we died first, ${m.theyDied.won} of ${m.theyDied.fights} when they did.`);
+  if (T.gone.fights) a.push(`Lost fights: reset called in ${T.gone.called} of ${T.gone.fights}, ${T.gone.deaths} more died after it was gone.`);
   for (const t of R.ults.trackers) a.push(`${t.who} ult tracking: ${t.right} of ${t.graded} right${t.averageMiss === null ? '' : `, ${Math.round(t.averageMiss)} points off on % calls`}`);
   a.push('');
   for (const d of R.debrief) a.push(`Fight ${d.fight}: ${d.title}. ${d.why} ${d.ask}`);
